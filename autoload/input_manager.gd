@@ -28,6 +28,14 @@ func _ready() -> void:
 	# Conditional QTE counter skill (Shadow Step)
 	_register_key_action("qte_skill", [KEY_Q])
 
+	# Milestone 4: Dual-Weapon Swap & Cooldown Skills
+	_register_key_action("weapon_swap", [KEY_F, KEY_3])
+	_add_mouse_button("weapon_swap", MOUSE_BUTTON_WHEEL_UP)
+	_add_mouse_button("weapon_swap", MOUSE_BUTTON_WHEEL_DOWN)
+
+	_register_key_action("weapon_skill", [KEY_E, KEY_1])
+	_register_key_action("active_skill", [KEY_R, KEY_2])
+
 
 func _register_key_action(action_name: String, keys: Array[Key]) -> void:
 	if not InputMap.has_action(action_name):

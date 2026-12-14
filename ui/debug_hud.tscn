@@ -1,16 +1,42 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://ui/debug_hud.gd" id="1_hud"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.04, 0.05, 0.09, 0.8)
+bg_color = Color(0.04, 0.05, 0.09, 0.82)
 border_width_left = 2
 border_color = Color(0.32, 0.56, 1, 0.9)
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_panel"]
+bg_color = Color(0.06, 0.04, 0.08, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.24, 0.9)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
-bg_color = Color(0.06, 0.08, 0.14, 0.92)
+bg_color = Color(0.06, 0.08, 0.14, 0.94)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_hp_fill"]
+bg_color = Color(0.92, 0.18, 0.3, 0.96)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_break_fill"]
+bg_color = Color(1, 0.76, 0.2, 0.96)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -49,6 +75,20 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_loadout_panel"]
+bg_color = Color(0.04, 0.05, 0.1, 0.84)
+border_width_right = 3
+border_color = Color(0.45, 0.78, 1, 0.95)
+corner_radius_top_left = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skill_fill"]
+bg_color = Color(0.44, 0.68, 1, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
 [node name="DebugHUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
@@ -63,54 +103,130 @@ color = Color(0.4, 0.88, 1, 0)
 
 [node name="PanelContainer" type="PanelContainer" parent="."]
 offset_left = 16.0
-offset_top = 16.0
-offset_right = 630.0
-offset_bottom = 136.0
+offset_top = 14.0
+offset_right = 420.0
+offset_bottom = 114.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="MarginContainer" type="MarginContainer" parent="PanelContainer"]
 layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer/MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="TitleLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.48, 0.72, 1, 1)
-theme_override_font_sizes/font_size = 15
-text = "PROJECT ARISE — MILESTONE 3 (EXTREME EVASION & SHADOW STEP QTE)"
+theme_override_font_sizes/font_size = 13
+text = "PROJECT ARISE — MILESTONE 4 (WEAPONS & BREAK BOSS)"
 
 [node name="StatusLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.95, 1, 1)
-theme_override_font_sizes/font_size = 14
-text = "FPS: 60  |  Graphics [F4]: Integrated"
+theme_override_font_sizes/font_size = 13
+text = "FPS: 60  |  [F4] Integrated"
 
 [node name="TargetLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.65, 0.72, 1)
-theme_override_font_sizes/font_size = 13
-text = "Lock-On [Tab / MMB]: None (Free Orbit)"
+theme_override_font_sizes/font_size = 12
+text = "Lock-On [Tab]: None (Free Orbit)"
 
 [node name="ControlsLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 11
+text = "LMB: Combo | RMB: Dash | Q: QTE | F: Swap | E/R: Skills"
+
+[node name="BossRaidPanel" type="PanelContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 14.0
+offset_right = 200.0
+offset_bottom = 104.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_boss_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="BossRaidPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="VBoxContainer" type="VBoxContainer" parent="BossRaidPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="BossNameLabel" type="Label" parent="BossRaidPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.55, 1)
+theme_override_font_sizes/font_size = 14
+text = "Crimson Commander Valen [ELITE BOSS]"
+horizontal_alignment = 1
+
+[node name="BossHPBar" type="ProgressBar" parent="BossRaidPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_hp_fill")
+max_value = 4500.0
+value = 4500.0
+show_percentage = false
+
+[node name="BossHPText" type="Label" parent="BossRaidPanel/MarginContainer/VBoxContainer/BossHPBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.02, 0.05, 1)
+theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 12
-text = "LMB/J: Combo  |  RMB/K: Dash (Extreme Evasion)  |  Q: Shadow Step QTE  |  Tab: Lock-On"
+text = "4500 / 4500"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BossBreakBar" type="ProgressBar" parent="BossRaidPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 15)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_break_fill")
+max_value = 300.0
+value = 300.0
+show_percentage = false
+
+[node name="BossBreakText" type="Label" parent="BossRaidPanel/MarginContainer/VBoxContainer/BossBreakBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.02, 0.06, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 11
+text = "BREAK GAUGE  300 / 300"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ComboContainer" type="VBoxContainer" parent="."]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -250.0
-offset_top = 80.0
-offset_right = -32.0
-offset_bottom = 160.0
+offset_left = -225.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 104.0
 grow_horizontal = 0
 theme_override_constants/separation = 0
 
@@ -119,7 +235,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
 theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.09, 1)
 theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 34
 text = "3 HITS"
 horizontal_alignment = 2
 
@@ -128,7 +244,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.8, 1, 1)
 theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.09, 1)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 14
 text = "TOTAL DMG: 180"
 horizontal_alignment = 2
 
@@ -138,7 +254,7 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 20.0
 offset_top = -102.0
-offset_right = 340.0
+offset_right = 330.0
 offset_bottom = -20.0
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
@@ -227,19 +343,19 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -165.0
-offset_top = -132.0
-offset_right = 165.0
-offset_bottom = -64.0
+offset_left = -160.0
+offset_top = -102.0
+offset_right = 160.0
+offset_bottom = -34.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_qte_panel")
 
 [node name="MarginContainer" type="MarginContainer" parent="QTEPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
+theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 16
+theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 10
 
 [node name="VBoxContainer" type="VBoxContainer" parent="QTEPanel/MarginContainer"]
@@ -251,7 +367,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.88, 0.75, 1, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.02, 0.12, 1)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 17
 text = "[ Q ]  SHADOW STEP — QTE READY!"
 horizontal_alignment = 1
 
@@ -262,4 +378,85 @@ theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_qte_fill")
 max_value = 3.5
 value = 3.5
+show_percentage = false
+
+[node name="LoadoutPanel" type="PanelContainer" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -380.0
+offset_top = -114.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_loadout_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="LoadoutPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBoxContainer" type="VBoxContainer" parent="LoadoutPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ActiveWeaponLabel" type="Label" parent="LoadoutPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "⚔ Nightfang Twin Daggers"
+
+[node name="SwapWeaponLabel" type="Label" parent="LoadoutPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 11
+text = "[F / Scroll] Swap -> Titanbreaker Greatsword"
+
+[node name="SkillsRow" type="HBoxContainer" parent="LoadoutPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WeaponSkillBox" type="VBoxContainer" parent="LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="WSkillLabel" type="Label" parent="LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow/WeaponSkillBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "[E] Phantom Flurry (READY)"
+
+[node name="WSkillBar" type="ProgressBar" parent="LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow/WeaponSkillBox"]
+custom_minimum_size = Vector2(0, 7)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_skill_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="ActiveSkillBox" type="VBoxContainer" parent="LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="ASkillLabel" type="Label" parent="LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow/ActiveSkillBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.55, 1)
+theme_override_font_sizes/font_size = 11
+text = "[R] Death's Dance (READY)"
+
+[node name="ASkillBar" type="ProgressBar" parent="LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow/ActiveSkillBox"]
+custom_minimum_size = Vector2(0, 7)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_break_fill")
+max_value = 1.0
+value = 1.0
 show_percentage = false

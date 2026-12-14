@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://entities/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://entities/player/player_combat.gd" id="2_combat"]
@@ -39,6 +39,18 @@ emission_energy_multiplier = 2.4
 material = SubResource("StandardMaterial3D_dagger")
 size = Vector3(0.07, 0.05, 0.78)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_greatsword"]
+albedo_color = Color(1, 0.76, 0.24, 1)
+metallic = 0.55
+roughness = 0.25
+emission_enabled = true
+emission = Color(1, 0.52, 0.12, 1)
+emission_energy_multiplier = 2.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_greatsword"]
+material = SubResource("StandardMaterial3D_greatsword")
+size = Vector3(0.18, 0.07, 1.56)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(2.2, 1.6, 2.3)
 
@@ -70,6 +82,11 @@ mesh = SubResource("BoxMesh_dagger")
 [node name="LeftDagger" type="MeshInstance3D" parent="VisualRoot"]
 transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -0.48, 0.94, -0.28)
 mesh = SubResource("BoxMesh_dagger")
+
+[node name="Greatsword" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.56, 1.04, -0.52)
+visible = false
+mesh = SubResource("BoxMesh_greatsword")
 
 [node name="SlashOrigin" type="Node3D" parent="VisualRoot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -0.22)

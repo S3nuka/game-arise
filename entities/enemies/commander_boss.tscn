@@ -1,0 +1,172 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://entities/enemies/commander_boss.gd" id="1_boss"]
+[ext_resource type="Script" path="res://systems/combat/hurtbox.gd" id="2_hurtbox"]
+[ext_resource type="Script" path="res://systems/combat/hitbox.gd" id="3_hitbox"]
+[ext_resource type="Shader" path="res://vfx/enemy_hp_bar.gdshader" id="4_hp_shader"]
+[ext_resource type="Shader" path="res://vfx/telegraph_zone.gdshader" id="5_telegraph_shader"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.72
+height = 2.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+albedo_color = Color(0.12, 0.06, 0.1, 1)
+metallic = 0.65
+roughness = 0.28
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+material = SubResource("StandardMaterial3D_armor")
+radius = 0.72
+height = 2.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gold"]
+albedo_color = Color(1, 0.76, 0.24, 1)
+metallic = 0.7
+roughness = 0.25
+emission_enabled = true
+emission = Color(1, 0.58, 0.14, 1)
+emission_energy_multiplier = 1.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_mantle"]
+material = SubResource("StandardMaterial3D_gold")
+size = Vector3(1.85, 0.28, 0.85)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crimson"]
+albedo_color = Color(1, 0.18, 0.26, 1)
+emission_enabled = true
+emission = Color(1, 0.12, 0.22, 1)
+emission_energy_multiplier = 3.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_visor"]
+material = SubResource("StandardMaterial3D_crimson")
+size = Vector3(0.78, 0.2, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_royal_blade"]
+material = SubResource("StandardMaterial3D_crimson")
+size = Vector3(0.22, 0.09, 2.15)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_telegraph"]
+render_priority = 2
+shader = ExtResource("5_telegraph_shader")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_telegraph"]
+material = SubResource("ShaderMaterial_telegraph")
+size = Vector2(6.6, 6.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cone_hitbox"]
+size = Vector3(3.2, 2.0, 3.2)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_nova_hitbox"]
+height = 2.2
+radius = 4.7
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+material = SubResource("StandardMaterial3D_gold")
+inner_radius = 1.15
+outer_radius = 1.28
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.96
+height = 2.9
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hpbar"]
+render_priority = 5
+shader = ExtResource("4_hp_shader")
+shader_parameter/has_break_bar = 1.0
+
+[sub_resource type="QuadMesh" id="QuadMesh_hpbar"]
+material = SubResource("ShaderMaterial_hpbar")
+size = Vector2(2.3, 0.24)
+
+[node name="CommanderBoss" type="CharacterBody3D"]
+script = ExtResource("1_boss")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.375, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="VisualPivot" type="Node3D" parent="."]
+
+[node name="BodyMesh" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.375, 0)
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="ShoulderMantle" type="MeshInstance3D" parent="VisualPivot/BodyMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+mesh = SubResource("BoxMesh_mantle")
+
+[node name="GlowingVisor" type="MeshInstance3D" parent="VisualPivot/BodyMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, -0.54)
+mesh = SubResource("BoxMesh_visor")
+
+[node name="RoyalGreatsword" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.86, 1.32, -0.68)
+mesh = SubResource("BoxMesh_royal_blade")
+
+[node name="SlashOrigin" type="Node3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, -0.4)
+
+[node name="TelegraphZone" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_telegraph")
+
+[node name="ConeHitbox" type="Area3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, -1.65)
+script = ExtResource("3_hitbox")
+target_team = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VisualPivot/ConeHitbox"]
+shape = SubResource("BoxShape3D_cone_hitbox")
+
+[node name="NovaHitbox" type="Area3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+script = ExtResource("3_hitbox")
+target_team = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VisualPivot/NovaHitbox"]
+shape = SubResource("CylinderShape3D_nova_hitbox")
+
+[node name="LockPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+
+[node name="LockRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+visible = false
+mesh = SubResource("TorusMesh_ring")
+
+[node name="Hurtbox" type="Area3D" parent="."]
+script = ExtResource("2_hurtbox")
+team = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="HPBar3D" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.15, 0)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_hpbar")
+
+[node name="HPLabel3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.42, 0)
+pixel_size = 0.0044
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.88, 0.65, 1)
+text = "BOSS  4500 / 4500"
+font_size = 34
+outline_size = 10
+
+[node name="StatusLabel3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7, 0)
+visible = false
+pixel_size = 0.0044
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.86, 0.35, 1)
+text = "★ BROKEN +60% DMG"
+font_size = 32
+outline_size = 10

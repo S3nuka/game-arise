@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/weapons/weapon_data.gd" id="1_wdata"]
+
+[resource]
+script = ExtResource("1_wdata")
+weapon_id = "titanbreaker_greatsword"
+display_name = "Titanbreaker Greatsword"
+style = 1
+edge_color = Color(1, 0.82, 0.28, 1)
+wake_color = Color(0.96, 0.32, 0.12, 1)
+combo_damages = PackedFloat32Array(76, 98, 175)
+combo_break_damages = PackedFloat32Array(30, 42, 85)
+combo_windups = PackedFloat32Array(0.095, 0.1, 0.15)
+combo_actives = PackedFloat32Array(0.14, 0.14, 0.18)
+combo_recoveries = PackedFloat32Array(0.32, 0.34, 0.44)
+combo_step_speeds = PackedFloat32Array(6.8, 7.4, 9.5)
+base_crit_chance = 0.18
+finisher_crit_chance = 0.32
+slash_radius_scale = 1.34
+hitbox_scale = Vector3(1.38, 1.15, 1.32)
+skill_name = "Earthshatter Slam"
+skill_cooldown = 7.5
+skill_damage = 220.0
+skill_break_damage = 135.0

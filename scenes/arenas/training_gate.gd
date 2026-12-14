@@ -1,11 +1,13 @@
 extends Node3D
-## Milestone 1–3: 3D Training Gate Arena.
-## Connects lighting to GraphicsManager and wires Player combat signals to the HUD.
+## Milestones 1–4: 3D Training Gate Arena.
+## Connects lighting to GraphicsManager and wires Player, Weapon Loadout, and
+## Elite Boss Raid signals to the HUD.
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun_light: DirectionalLight3D = $SunLight
 @onready var portal_light: OmniLight3D = $GatePortal/PortalLight
 @onready var player: CharacterBody3D = $Player
+@onready var commander_boss: CharacterBody3D = $CommanderBoss
 @onready var debug_hud: CanvasLayer = $DebugHUD
 @onready var portal_ring: MeshInstance3D = $GatePortal/OuterRing
 
@@ -21,6 +23,13 @@ func _ready() -> void:
 	player.hp_changed.connect(debug_hud.update_player_hp)
 	player.dash_changed.connect(debug_hud.update_player_dash)
 	player.qte_state_changed.connect(debug_hud.update_qte_state)
+
+	var player_combat := player.get_node("PlayerCombat")
+	player_combat.connect("loadout_updated", debug_hud.update_loadout)
+	player_combat.call("_emit_loadout_state")
+
+	if commander_boss != null:
+		commander_boss.connect("boss_hud_updated", debug_hud.update_boss_hud)
 
 	debug_hud.update_player_hp(player.current_hp, player.max_hp)
 	debug_hud.update_player_dash(player.dash_charges, player.max_dash_charges, 0.0)
@@ -55,7 +64,7 @@ func _spawn_arena_pillars() -> void:
 	var col_shape := BoxShape3D.new()
 	col_shape.size = Vector3(1.6, 7.0, 1.6)
 
-	var radius := 20.0
+	var radius := 22.0
 	for i in range(8):
 		var angle := (TAU / 8.0) * float(i) + (PI / 8.0)
 		var pos := Vector3(cos(angle) * radius, 3.5, sin(angle) * radius)
