@@ -1,6 +1,8 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://entities/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://entities/player/player_combat.gd" id="2_combat"]
+[ext_resource type="Script" path="res://systems/combat/hitbox.gd" id="3_hitbox"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.4
@@ -30,11 +32,14 @@ size = Vector3(0.46, 0.12, 0.24)
 albedo_color = Color(0.55, 0.32, 1, 1)
 emission_enabled = true
 emission = Color(0.46, 0.24, 1, 1)
-emission_energy_multiplier = 2.0
+emission_energy_multiplier = 2.4
 
 [sub_resource type="BoxMesh" id="BoxMesh_dagger"]
 material = SubResource("StandardMaterial3D_dagger")
-size = Vector3(0.08, 0.08, 0.72)
+size = Vector3(0.07, 0.05, 0.78)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
+size = Vector3(2.2, 1.6, 2.3)
 
 [node name="Player" type="CharacterBody3D"]
 script = ExtResource("1_player")
@@ -49,13 +54,28 @@ shape = SubResource("CapsuleShape3D_player")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_player")
 
-[node name="HunterVisor" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.38, -0.32)
+[node name="HunterVisor" type="MeshInstance3D" parent="VisualRoot/BodyMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, -0.32)
 mesh = SubResource("BoxMesh_visor")
 
-[node name="RightDaggerPlaceholder" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, 0.92, -0.25)
+[node name="RightDagger" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, 0.48, 0.94, -0.28)
 mesh = SubResource("BoxMesh_dagger")
+
+[node name="LeftDagger" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -0.48, 0.94, -0.28)
+mesh = SubResource("BoxMesh_dagger")
+
+[node name="SlashOrigin" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -0.22)
+
+[node name="WeaponHitbox" type="Area3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -1.25)
+script = ExtResource("3_hitbox")
+target_team = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VisualRoot/WeaponHitbox"]
+shape = SubResource("BoxShape3D_hitbox")
 
 [node name="CameraPivot" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
@@ -68,3 +88,6 @@ margin = 0.25
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.15, 0)
 current = true
 fov = 72.0
+
+[node name="PlayerCombat" type="Node" parent="."]
+script = ExtResource("2_combat")

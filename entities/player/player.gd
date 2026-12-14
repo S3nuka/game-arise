@@ -1,7 +1,7 @@
 extends CharacterBody3D
-## Milestone 1: Third-Person 3D Action RPG Controller.
-## Features camera-relative movement, smooth character rotation, sprint FOV kick,
-## SpringArm3D wall-safe orbit camera, and Target Lock-On (Tab / Middle-Click).
+## Third-Person 3D Action RPG Controller (Milestones 1–2).
+## Coordinates camera-relative movement, target lock-on, soft melee magnetism,
+## attack lunge impulses, and 3D camera shake / FOV punch feedback.
 
 signal lock_target_changed(target_name: String)
 
@@ -18,6 +18,7 @@ signal lock_target_changed(target_name: String)
 @export var min_pitch_deg: float = -55.0
 @export var max_pitch_deg: float = 25.0
 @export var lock_on_range: float = 28.0
+@export var soft_assist_range: float = 5.2
 @export var base_fov: float = 72.0
 @export var sprint_fov: float = 79.0
 
@@ -25,19 +26,27 @@ signal lock_target_changed(target_name: String)
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+@onready var combat: Node = $PlayerCombat
 
 var locked_target: Node3D = null
 
+var _soft_combat_target: Node3D = null
 var _cam_yaw: float = 0.0
 var _cam_pitch: float = deg_to_rad(-14.0)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) * 1.8
 
+var _shake_intensity: float = 0.0
+var _shake_timer: float = 0.0
+var _fov_punch: float = 0.0
+
 
 func _ready() -> void:
-	# Prevent the camera SpringArm from colliding with the player's own capsule
 	spring_arm.add_excluded_object(get_rid())
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	camera_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+
+	CombatJuice.camera_shake_requested.connect(_on_camera_shake_requested)
+	CombatJuice.fov_punch_requested.connect(_on_fov_punch_requested)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -46,11 +55,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
 		return
 
 	if event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			# Consume click so refocusing the window doesn't trigger an accidental sword swing
+			get_viewport().set_input_as_handled()
 			return
 
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -63,39 +75,124 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_lock_on()
 
 
+func _process(delta: float) -> void:
+	# Process screen shake using unscaled delta so hit-stop shake stays responsive
+	var real_delta := delta / maxf(Engine.time_scale, 0.001)
+	if _shake_timer > 0.0:
+		_shake_timer -= real_delta
+		camera.h_offset = randf_range(-_shake_intensity, _shake_intensity)
+		camera.v_offset = randf_range(-_shake_intensity, _shake_intensity)
+		_shake_intensity = move_toward(_shake_intensity, 0.0, real_delta * 1.4)
+	else:
+		camera.h_offset = lerpf(camera.h_offset, 0.0, real_delta * 20.0)
+		camera.v_offset = lerpf(camera.v_offset, 0.0, real_delta * 20.0)
+
+
 func _physics_process(delta: float) -> void:
-	# 1. Gravity & Jump
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif Input.is_action_just_pressed("jump") and not combat.is_attacking():
 		velocity.y = jump_velocity
 
-	# 2. Update Lock-On camera tracking (or clean up if target moved out of range)
 	_update_camera_rig(delta)
 
-	# 3. Camera-relative horizontal movement
 	var input_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_basis := Basis(Vector3.UP, _cam_yaw)
 	var move_dir := (cam_basis * Vector3(input_2d.x, 0.0, input_2d.y)).normalized()
 
-	var is_sprinting := Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
+	var is_attacking: bool = combat.is_attacking()
+	var is_sprinting := (not is_attacking) and Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
 	var target_speed := sprint_speed if is_sprinting else walk_speed
 
-	if move_dir.length_squared() > 0.001:
-		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, acceleration * delta * 5.0)
-		velocity.z = move_toward(velocity.z, move_dir.z * target_speed, acceleration * delta * 5.0)
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, friction * delta * 5.0)
-		velocity.z = move_toward(velocity.z, 0.0, friction * delta * 5.0)
+	if not is_attacking:
+		if move_dir.length_squared() > 0.001:
+			velocity.x = move_toward(velocity.x, move_dir.x * target_speed, acceleration * delta * 5.0)
+			velocity.z = move_toward(velocity.z, move_dir.z * target_speed, acceleration * delta * 5.0)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, friction * delta * 5.0)
+			velocity.z = move_toward(velocity.z, 0.0, friction * delta * 5.0)
+
+		_update_character_facing(move_dir, is_sprinting, delta)
 
 	move_and_slide()
 
-	# 4. Smoothly rotate character visual mesh (strafe toward locked enemy unless sprinting)
-	_update_character_facing(move_dir, is_sprinting, delta)
+	_fov_punch = move_toward(_fov_punch, 0.0, delta * 18.0)
+	var desired_fov := (sprint_fov if is_sprinting else base_fov) + _fov_punch
+	camera.fov = lerpf(camera.fov, desired_fov, delta * 10.0)
 
-	# 5. Subtle FOV kick when sprinting for combat speed feel
-	var desired_fov := sprint_fov if is_sprinting else base_fov
-	camera.fov = lerpf(camera.fov, desired_fov, delta * 8.0)
+
+## Called by PlayerCombat at the start of each swing to face locked or nearby enemy
+func acquire_combat_facing_direction() -> Vector3:
+	if locked_target != null and is_instance_valid(locked_target):
+		_soft_combat_target = locked_target
+		var dir := locked_target.global_position - global_position
+		dir.y = 0.0
+		if dir.length_squared() > 0.001:
+			return dir.normalized()
+
+	# Soft melee assist: look for nearest target within range in front of camera/movement
+	var input_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var cam_basis := Basis(Vector3.UP, _cam_yaw)
+	var preferred_dir := (cam_basis * Vector3(input_2d.x, 0.0, input_2d.y)).normalized()
+	if preferred_dir.length_squared() < 0.001:
+		preferred_dir = -visual_root.global_transform.basis.z
+		preferred_dir.y = 0.0
+		preferred_dir = preferred_dir.normalized()
+
+	var best_node: Node3D = null
+	var best_dist := soft_assist_range
+	for candidate in get_tree().get_nodes_in_group("lockable_targets"):
+		if not (candidate is Node3D):
+			continue
+		var node := candidate as Node3D
+		var to_enemy := node.global_position - global_position
+		to_enemy.y = 0.0
+		var dist := to_enemy.length()
+		if dist <= best_dist and dist > 0.05:
+			if preferred_dir.dot(to_enemy.normalized()) > 0.15 or dist < 2.4:
+				best_dist = dist
+				best_node = node
+
+	_soft_combat_target = best_node
+	if best_node != null:
+		var assist_dir := best_node.global_position - global_position
+		assist_dir.y = 0.0
+		return assist_dir.normalized()
+
+	return preferred_dir if preferred_dir.length_squared() > 0.001 else Vector3.FORWARD
+
+
+func get_distance_to_combat_target() -> float:
+	var active_target := locked_target if is_instance_valid(locked_target) else _soft_combat_target
+	if active_target != null and is_instance_valid(active_target):
+		var flat_delta := active_target.global_position - global_position
+		flat_delta.y = 0.0
+		return flat_delta.length()
+	return INF
+
+
+func snap_visual_towards(dir: Vector3) -> void:
+	if dir.length_squared() > 0.001:
+		visual_root.rotation.y = atan2(-dir.x, -dir.z)
+
+
+func set_combat_step_velocity(step_vel: Vector3) -> void:
+	velocity.x = step_vel.x
+	velocity.z = step_vel.z
+
+
+func damp_combat_velocity(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, friction * delta * 6.5)
+	velocity.z = move_toward(velocity.z, 0.0, friction * delta * 6.5)
+
+
+func _on_camera_shake_requested(intensity: float, duration: float) -> void:
+	_shake_intensity = maxf(_shake_intensity, intensity)
+	_shake_timer = maxf(_shake_timer, duration)
+
+
+func _on_fov_punch_requested(amount_deg: float) -> void:
+	_fov_punch = maxf(_fov_punch, amount_deg)
 
 
 func _update_character_facing(move_dir: Vector3, is_sprinting: bool, delta: float) -> void:
@@ -155,7 +252,6 @@ func _toggle_lock_on() -> void:
 		if dist > lock_on_range:
 			continue
 
-		# Prefer targets close to the player AND near the center of the camera view
 		var dir_to := (node.global_position - camera.global_position).normalized()
 		var angle_penalty := (1.0 - cam_forward.dot(dir_to)) * 12.0
 		var score := dist + angle_penalty

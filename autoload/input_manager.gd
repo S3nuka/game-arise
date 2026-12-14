@@ -17,6 +17,10 @@ func _ready() -> void:
 	_register_key_action("lock_on", [KEY_TAB])
 	_add_mouse_button("lock_on", MOUSE_BUTTON_MIDDLE)
 
+	# Light melee combo supports both Left-Click and J (handy on laptop trackpads)
+	_register_key_action("attack_light", [KEY_J])
+	_add_mouse_button("attack_light", MOUSE_BUTTON_LEFT)
+
 
 func _register_key_action(action_name: String, keys: Array[Key]) -> void:
 	if not InputMap.has_action(action_name):
