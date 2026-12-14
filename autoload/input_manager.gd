@@ -36,6 +36,12 @@ func _ready() -> void:
 	_register_key_action("weapon_skill", [KEY_E, KEY_1])
 	_register_key_action("active_skill", [KEY_R, KEY_2])
 
+	# Milestone 5: Shade Extraction, Army Summon & Off-Field Support Assists
+	_register_key_action("extract_shade", [KEY_G])
+	_register_key_action("summon_legion", [KEY_T])
+	_register_key_action("support_1", [KEY_C, KEY_4])
+	_register_key_action("support_2", [KEY_V, KEY_5])
+
 
 func _register_key_action(action_name: String, keys: Array[Key]) -> void:
 	if not InputMap.has_action(action_name):

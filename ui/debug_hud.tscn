@@ -123,7 +123,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.48, 0.72, 1, 1)
 theme_override_font_sizes/font_size = 13
-text = "PROJECT ARISE — MILESTONE 4 (WEAPONS & BREAK BOSS)"
+text = "PROJECT ARISE — MILESTONE 5 (SHADOW LEGION & SUPPORT ASSISTS)"
 
 [node name="StatusLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -141,7 +141,7 @@ text = "Lock-On [Tab]: None (Free Orbit)"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.86, 1)
 theme_override_font_sizes/font_size = 11
-text = "LMB: Combo | RMB: Dash | Q: QTE | F: Swap | E/R: Skills"
+text = "LMB:Hit | RMB:Dash | Q:QTE | F:Swap | E/R:Skills | G:Extract | T:Army | C/V:Assists"
 
 [node name="BossRaidPanel" type="PanelContainer" parent="."]
 anchors_preset = 5
@@ -379,6 +379,93 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_qte_fill")
 max_value = 3.5
 value = 3.5
 show_percentage = false
+
+[node name="LegionPanel" type="PanelContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -222.0
+offset_right = 350.0
+offset_bottom = -110.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_qte_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="LegionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="VBoxContainer" type="VBoxContainer" parent="LegionPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="LegionHeader" type="Label" parent="LegionPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.56, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "✦ SHADOW LEGION DECK (2 / 4)"
+
+[node name="LegionRoster" type="Label" parent="LegionPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.76, 0.92, 1)
+theme_override_font_sizes/font_size = 10
+text = "Shade Vanguard, Shade Vanguard"
+autowrap_mode = 2
+
+[node name="LegionBtnLabel" type="Label" parent="LegionPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "[T] Summon Legion (READY)"
+
+[node name="SupportsRow" type="HBoxContainer" parent="LegionPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AriaLabel" type="Label" parent="LegionPanel/MarginContainer/VBoxContainer/SupportsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.42, 0.98, 0.72, 1)
+theme_override_font_sizes/font_size = 11
+text = "[C] Aria: READY"
+
+[node name="KaelenLabel" type="Label" parent="LegionPanel/MarginContainer/VBoxContainer/SupportsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.45, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "[V] Kaelen: READY"
+
+[node name="ExtractPanel" type="PanelContainer" parent="."]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -210.0
+offset_top = -156.0
+offset_right = 210.0
+offset_bottom = -110.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_qte_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="ExtractPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 8
+
+[node name="ExtractLabel" type="Label" parent="ExtractPanel/MarginContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.68, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "✦ [ G ]  EXTRACT SHADE! ✦"
+horizontal_alignment = 1
 
 [node name="LoadoutPanel" type="PanelContainer" parent="."]
 anchors_preset = 3

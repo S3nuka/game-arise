@@ -59,6 +59,8 @@ var _afterimage_spawned_mid: bool = false
 var _iframe_timer: float = 0.0
 var _perfect_dodge_timer: float = 0.0
 var _out_of_combat_regen_delay: float = 0.0
+var _atk_buff_mult: float = 1.0
+var _atk_buff_timer: float = 0.0
 
 var _qte_target: Node3D = null
 var _qte_window_timer: float = 0.0
@@ -325,6 +327,25 @@ func _update_realtime_combat_timers(real_delta: float) -> void:
 		if _out_of_combat_regen_delay <= 0.0:
 			current_hp = minf(max_hp, current_hp + 65.0 * real_delta)
 			hp_changed.emit(current_hp, max_hp)
+
+	if _atk_buff_timer > 0.0:
+		_atk_buff_timer = maxf(0.0, _atk_buff_timer - real_delta)
+		if _atk_buff_timer <= 0.0:
+			_atk_buff_mult = 1.0
+
+
+func heal(amount: float) -> void:
+	current_hp = clampf(current_hp + amount, 0.0, max_hp)
+	hp_changed.emit(current_hp, max_hp)
+
+
+func apply_atk_buff(multiplier: float, duration_sec: float) -> void:
+	_atk_buff_mult = maxf(_atk_buff_mult, multiplier)
+	_atk_buff_timer = maxf(_atk_buff_timer, duration_sec)
+
+
+func get_atk_multiplier() -> float:
+	return _atk_buff_mult if _atk_buff_timer > 0.0 else 1.0
 
 
 func _on_perfect_dodge_triggered(packet: DamagePacket) -> void:

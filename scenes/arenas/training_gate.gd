@@ -28,6 +28,11 @@ func _ready() -> void:
 	player_combat.connect("loadout_updated", debug_hud.update_loadout)
 	player_combat.call("_emit_loadout_state")
 
+	var player_legion := player.get_node("PlayerLegion")
+	player_legion.connect("legion_hud_updated", debug_hud.update_legion_hud)
+	player_legion.connect("extraction_prompt_changed", debug_hud.update_extraction_prompt)
+	player_legion.call("_emit_hud_state")
+
 	if commander_boss != null:
 		commander_boss.connect("boss_hud_updated", debug_hud.update_boss_hud)
 

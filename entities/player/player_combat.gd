@@ -201,9 +201,10 @@ func execute_shadow_step_strike(target_enemy: Node3D) -> void:
 
 	player.snap_visual_towards(_attack_dir)
 
+	var atk_mult: float = float(player.call("get_atk_multiplier"))
 	var packet := DamagePacket.new()
 	packet.attacker = player
-	packet.amount = 160.0 * 1.65
+	packet.amount = 160.0 * 1.65 * atk_mult
 	packet.is_crit = true
 	packet.is_finisher = true
 	packet.break_damage = 55.0
@@ -303,7 +304,8 @@ func _begin_active_swing() -> void:
 	var is_finisher := (combo_index == 2)
 	var crit_rate := w.finisher_crit_chance if is_finisher else w.base_crit_chance
 	var is_crit := randf() < crit_rate
-	var base_dmg: float = w.combo_damages[combo_index]
+	var atk_mult: float = float(player.call("get_atk_multiplier"))
+	var base_dmg: float = w.combo_damages[combo_index] * atk_mult
 	var final_dmg := base_dmg * (1.65 if is_crit else 1.0) * randf_range(0.95, 1.06)
 
 	var packet := DamagePacket.new()
@@ -363,9 +365,10 @@ func _cast_phantom_flurry(w: WeaponData) -> void:
 		_apply_forward_lunge(11.5)
 		var is_last := (hit_idx == 2)
 		var is_crit := randf() < 0.45
+		var atk_mult: float = float(player.call("get_atk_multiplier"))
 		var pkt := DamagePacket.new()
 		pkt.attacker = player
-		pkt.amount = (w.skill_damage / 3.0) * (1.65 if is_crit else 1.0) * (1.25 if is_last else 1.0)
+		pkt.amount = (w.skill_damage / 3.0) * atk_mult * (1.65 if is_crit else 1.0) * (1.25 if is_last else 1.0)
 		pkt.is_crit = is_crit
 		pkt.is_finisher = is_last
 		pkt.break_damage = w.skill_break_damage / 3.0
@@ -422,10 +425,11 @@ func _cast_earthshatter_slam(w: WeaponData) -> void:
 	greatsword.position = Vector3(0.15, 0.55, -0.92)
 	greatsword.rotation_degrees = Vector3(-35.0, 12.0, 0.0)
 
+	var atk_mult: float = float(player.call("get_atk_multiplier"))
 	var is_crit := randf() < 0.38
 	var pkt := DamagePacket.new()
 	pkt.attacker = player
-	pkt.amount = w.skill_damage * (1.65 if is_crit else 1.0)
+	pkt.amount = w.skill_damage * atk_mult * (1.65 if is_crit else 1.0)
 	pkt.is_crit = is_crit
 	pkt.is_finisher = true
 	pkt.break_damage = w.skill_break_damage
@@ -484,10 +488,11 @@ func _cast_deaths_dance_break() -> void:
 		return
 
 	player.set_combat_step_velocity(Vector3.ZERO)
+	var atk_mult: float = float(player.call("get_atk_multiplier"))
 	var is_crit := randf() < 0.45
 	var pkt := DamagePacket.new()
 	pkt.attacker = player
-	pkt.amount = ACTIVE_BREAK_SKILL_DMG * (1.65 if is_crit else 1.0)
+	pkt.amount = ACTIVE_BREAK_SKILL_DMG * atk_mult * (1.65 if is_crit else 1.0)
 	pkt.is_crit = is_crit
 	pkt.is_finisher = true
 	pkt.break_damage = ACTIVE_BREAK_SKILL_BREAK

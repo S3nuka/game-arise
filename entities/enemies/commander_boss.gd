@@ -16,6 +16,7 @@ enum AIState {
 	STRIKE_NOVA,
 	RECOVERY,
 	BROKEN,
+	EXTRACTABLE,
 }
 
 @export var display_name: String = "Crimson Commander Valen [ELITE BOSS]"
@@ -52,6 +53,9 @@ var _state_timer: float = 0.0
 var _broken_timer: float = 0.0
 var _attack_cooldown: float = 0.9
 var _defense_down_timer: float = 0.0
+var _frost_timer: float = 0.0
+var _extract_timer: float = 0.0
+var _remnant_mat: StandardMaterial3D
 var _pattern_index: int = 0
 var _is_engaged: bool = false
 var _is_targeted: bool = false
@@ -76,7 +80,14 @@ func _ready() -> void:
 	_spawn_pos = global_position
 	visual_pivot.rotation.y = PI
 	add_to_group("lockable_targets")
+	add_to_group("extractable_enemies")
 	set_targeted(false)
+
+	_remnant_mat = StandardMaterial3D.new()
+	_remnant_mat.albedo_color = Color(0.05, 0.02, 0.11, 1.0)
+	_remnant_mat.emission_enabled = true
+	_remnant_mat.emission = Color(0.62, 0.22, 1.0, 1.0)
+	_remnant_mat.emission_energy_multiplier = 2.8
 
 	_blade_rest_pos = royal_blade.position
 	_blade_rest_rot = royal_blade.rotation_degrees
@@ -132,8 +143,10 @@ func _process(delta: float) -> void:
 	if _defense_down_timer > 0.0:
 		_defense_down_timer = maxf(0.0, _defense_down_timer - delta)
 		status_changed = true
-
-	if is_broken:
+	if _frost_timer > 0.0:
+		_frost_timer = maxf(0.0, _frost_timer - delta)
+		status_changed = true
+	if is_broken or ai_state == AIState.EXTRACTABLE:
 		status_changed = true
 
 	if status_changed:
@@ -145,11 +158,23 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
+	if ai_state == AIState.EXTRACTABLE:
+		_extract_timer -= delta
+		velocity.x = 0.0
+		velocity.z = 0.0
+		body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, 28.0, delta * 8.0)
+		move_and_slide()
+		if _extract_timer <= 0.0:
+			_finish_boss_respawn()
+		return
+
+	var ai_delta := delta * (0.55 if _frost_timer > 0.0 else 1.0)
+
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().current_scene.get_node_or_null("Player") as Node3D
 
 	if _attack_cooldown > 0.0:
-		_attack_cooldown -= delta
+		_attack_cooldown -= ai_delta
 
 	match ai_state:
 		AIState.IDLE:
@@ -187,7 +212,7 @@ func _physics_process(delta: float) -> void:
 		AIState.TELEGRAPH_CLEAVE:
 			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-			_state_timer += delta
+			_state_timer += ai_delta
 			var prog := clampf(_state_timer / 0.80, 0.0, 1.0)
 			if prog < 0.50 and _player != null:
 				var to_p := _player.global_position - global_position
@@ -213,7 +238,7 @@ func _physics_process(delta: float) -> void:
 		AIState.TELEGRAPH_NOVA:
 			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-			_state_timer += delta
+			_state_timer += ai_delta
 			var prog := clampf(_state_timer / 1.15, 0.0, 1.0)
 			if _telegraph_mat != null:
 				_telegraph_mat.set_shader_parameter("fill_progress", prog)
@@ -428,6 +453,15 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 			Color(0.76, 0.46, 1.0, 1.0)
 		)
 
+	if packet.applies_frostbite:
+		_frost_timer = maxf(_frost_timer, packet.frostbite_duration)
+		DamageNumbers.spawn_callout(
+			scene_root,
+			global_position + Vector3(0.0, 3.6, 0.0),
+			"❄ FROSTBITE SLOW!",
+			Color(0.45, 0.94, 1.0, 1.0)
+		)
+
 	# Break Gauge logic: Super Armor & 25% mitigation while unbroken, +60% vulnerability when BROKEN!
 	var armor_mult := 1.60 if is_broken else 0.75
 	var def_down_mult := 1.35 if _defense_down_timer > 0.0 else 1.0
@@ -464,25 +498,68 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 		_respawn_boss()
 
 
+func can_be_extracted() -> bool:
+	return ai_state == AIState.EXTRACTABLE
+
+
+func get_extraction_profile() -> Dictionary:
+	return {
+		"id": "shade_commander_valen",
+		"title": "Shade Commander Valen",
+		"damage": 86.0,
+		"break_damage": 35.0,
+		"scale": 1.38,
+		"is_commander": true,
+	}
+
+
+func force_enter_extractable() -> void:
+	_respawn_boss()
+
+
+func consume_extraction() -> void:
+	_finish_boss_respawn()
+
+
 func _respawn_boss() -> void:
 	cone_hitbox.deactivate()
 	nova_hitbox.deactivate()
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
+	ai_state = AIState.EXTRACTABLE
+	_extract_timer = 8.0
+	current_hp = 0.0
+	is_broken = false
+	if hurtbox != null:
+		hurtbox.is_invulnerable = true
+	if body_mesh != null:
+		body_mesh.material_override = _remnant_mat
+	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(0.66, 0.24, 1.0), 4.8, 0.44)
 	DamageNumbers.spawn_callout(
 		get_tree().current_scene,
-		global_position + Vector3(0.0, 3.0, 0.0),
-		"★ BOSS VANQUISHED — REFORMING ★",
-		Color(1.0, 0.85, 0.30, 1.0)
+		global_position + Vector3(0.0, 3.2, 0.0),
+		"✦ COMMANDER REMNANT — PRESS [G] TO EXTRACT! ✦",
+		Color(0.84, 0.52, 1.0, 1.0)
 	)
+	_update_overhead_labels()
+	_emit_boss_hud()
+
+
+func _finish_boss_respawn() -> void:
+	if hurtbox != null:
+		hurtbox.is_invulnerable = false
+	if body_mesh != null:
+		body_mesh.material_override = null
+		body_mesh.rotation_degrees.x = 0.0
 	current_hp = max_hp
 	current_break = max_break
 	is_broken = false
 	_defense_down_timer = 0.0
+	_frost_timer = 0.0
 	_trail_ratio = 1.0
 	global_position = _spawn_pos
 	ai_state = AIState.RECOVERY
-	_state_timer = 1.6
+	_state_timer = 1.4
 	_update_overhead_labels()
 	_emit_boss_hud()
 
@@ -521,7 +598,7 @@ func _blend_to_rest(delta: float) -> void:
 
 
 func _trigger_hit_flash() -> void:
-	if body_mesh == null:
+	if body_mesh == null or ai_state == AIState.EXTRACTABLE:
 		return
 	_flash_id += 1
 	var my_id := _flash_id
@@ -535,10 +612,16 @@ func _update_overhead_labels() -> void:
 	if hp_label != null:
 		hp_label.text = "BOSS  %d / %d" % [roundi(current_hp), roundi(max_hp)]
 	if status_label != null:
+		if ai_state == AIState.EXTRACTABLE:
+			status_label.visible = true
+			status_label.text = "✦ [ G ] EXTRACT COMMANDER SHADE (%.1fs) ✦" % _extract_timer
+			return
 		var tags: Array[String] = []
 		if is_broken:
 			tags.append("★ BROKEN +60%% DMG (%.1fs)" % _broken_timer)
 		if _defense_down_timer > 0.0:
-			tags.append("▼ DEF DOWN +35%% (%.1fs)" % _defense_down_timer)
+			tags.append("▼ DEF DOWN (%.1fs)" % _defense_down_timer)
+		if _frost_timer > 0.0:
+			tags.append("❄ FROSTBITE (%.1fs)" % _frost_timer)
 		status_label.visible = not tags.is_empty()
 		status_label.text = "  |  ".join(tags)

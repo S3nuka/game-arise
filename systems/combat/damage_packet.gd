@@ -15,3 +15,5 @@ var hit_position: Vector3 = Vector3.ZERO
 var applies_defense_down: bool = false
 var defense_down_duration: float = 8.0
 var causes_stagger: bool = false
+var applies_frostbite: bool = false
+var frostbite_duration: float = 6.0

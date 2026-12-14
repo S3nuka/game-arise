@@ -64,6 +64,8 @@ func _try_hit_area(area: Area3D) -> void:
 	packet_copy.applies_defense_down = _active_packet.applies_defense_down
 	packet_copy.defense_down_duration = _active_packet.defense_down_duration
 	packet_copy.causes_stagger = _active_packet.causes_stagger
+	packet_copy.applies_frostbite = _active_packet.applies_frostbite
+	packet_copy.frostbite_duration = _active_packet.frostbite_duration
 	packet_copy.hit_position = hurtbox.global_position.lerp(global_position, 0.35)
 
 	if hurtbox.receive_hit(packet_copy):

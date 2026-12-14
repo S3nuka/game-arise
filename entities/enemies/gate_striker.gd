@@ -11,6 +11,7 @@ enum AIState {
 	STRIKE,
 	RECOVERY,
 	STAGGERED,
+	EXTRACTABLE,
 }
 
 @export var display_name: String = "Gate Sentinel Striker"
@@ -41,6 +42,9 @@ var _player: Node3D = null
 var _state_timer: float = 0.0
 var _attack_cooldown: float = 0.8
 var _defense_down_timer: float = 0.0
+var _frost_timer: float = 0.0
+var _extract_timer: float = 0.0
+var _remnant_mat: StandardMaterial3D
 var _trail_ratio: float = 1.0
 var _jolt_offset: Vector3 = Vector3.ZERO
 var _is_targeted: bool = false
@@ -62,7 +66,14 @@ func _ready() -> void:
 	# Keep CharacterBody3D world-aligned; orient VisualPivot toward +Z (spawn area)
 	visual_pivot.rotation.y = PI
 	add_to_group("lockable_targets")
+	add_to_group("extractable_enemies")
 	set_targeted(false)
+
+	_remnant_mat = StandardMaterial3D.new()
+	_remnant_mat.albedo_color = Color(0.05, 0.02, 0.10, 1.0)
+	_remnant_mat.emission_enabled = true
+	_remnant_mat.emission = Color(0.55, 0.18, 1.0, 1.0)
+	_remnant_mat.emission_energy_multiplier = 2.6
 
 	_blade_rest_pos = crimson_blade.position
 	_blade_rest_rot = crimson_blade.rotation_degrees
@@ -109,23 +120,49 @@ func _process(delta: float) -> void:
 		_hp_shader_mat.set_shader_parameter("hp_ratio", target_ratio)
 		_hp_shader_mat.set_shader_parameter("trail_ratio", _trail_ratio)
 
-	# Update Defense Down debuff countdown
+	# Update Defense Down & Frostbite debuff countdowns
 	if _defense_down_timer > 0.0:
 		_defense_down_timer = maxf(0.0, _defense_down_timer - delta)
+	if _frost_timer > 0.0:
+		_frost_timer = maxf(0.0, _frost_timer - delta)
+
+	if ai_state == AIState.EXTRACTABLE:
 		if status_label != null:
-			status_label.visible = _defense_down_timer > 0.0
-			status_label.text = "▼ DEF DOWN +35%% DMG (%.1fs)" % _defense_down_timer
+			status_label.visible = true
+			status_label.modulate = Color(0.78, 0.48, 1.0, 1.0)
+			status_label.text = "✦ [ G ] EXTRACT SHADE (%.1fs) ✦" % _extract_timer
+	elif status_label != null:
+		var tags: Array[String] = []
+		if _defense_down_timer > 0.0:
+			tags.append("▼ DEF DOWN (%.1fs)" % _defense_down_timer)
+		if _frost_timer > 0.0:
+			tags.append("❄ FROSTBITE (%.1fs)" % _frost_timer)
+		status_label.visible = not tags.is_empty()
+		status_label.modulate = Color(0.82, 0.56, 1.0, 1.0)
+		status_label.text = " | ".join(tags)
 
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
+	if ai_state == AIState.EXTRACTABLE:
+		_extract_timer -= delta
+		velocity.x = 0.0
+		velocity.z = 0.0
+		body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, 26.0, delta * 8.0)
+		move_and_slide()
+		if _extract_timer <= 0.0:
+			_finish_respawn()
+		return
+
+	var ai_delta := delta * (0.55 if _frost_timer > 0.0 else 1.0)
+
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().current_scene.get_node_or_null("Player") as Node3D
 
 	if _attack_cooldown > 0.0:
-		_attack_cooldown -= delta
+		_attack_cooldown -= ai_delta
 
 	match ai_state:
 		AIState.IDLE:
@@ -161,7 +198,7 @@ func _physics_process(delta: float) -> void:
 		AIState.TELEGRAPH:
 			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-			_state_timer += delta
+			_state_timer += ai_delta
 			var progress := clampf(_state_timer / maxf(telegraph_duration, 0.1), 0.0, 1.0)
 
 			# Track player only during early windup; lock cone direction for the final 45%
@@ -319,6 +356,15 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 			Color(0.76, 0.46, 1.0, 1.0)
 		)
 
+	if packet.applies_frostbite:
+		_frost_timer = maxf(_frost_timer, packet.frostbite_duration)
+		DamageNumbers.spawn_callout(
+			scene_root,
+			global_position + Vector3(0.0, 3.1, 0.0),
+			"❄ FROSTBITE SLOW!",
+			Color(0.45, 0.94, 1.0, 1.0)
+		)
+
 	if packet.causes_stagger:
 		_interrupt_into_stagger(1.30)
 
@@ -347,25 +393,68 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 		_respawn_sentinel()
 
 
+func can_be_extracted() -> bool:
+	return ai_state == AIState.EXTRACTABLE
+
+
+func get_extraction_profile() -> Dictionary:
+	return {
+		"id": "shade_striker",
+		"title": "Shade Striker",
+		"damage": 54.0,
+		"break_damage": 18.0,
+		"scale": 1.14,
+		"is_commander": false,
+	}
+
+
+func force_enter_extractable() -> void:
+	_respawn_sentinel()
+
+
+func consume_extraction() -> void:
+	_finish_respawn()
+
+
 func _respawn_sentinel() -> void:
-	_interrupt_into_stagger(1.1)
-	_defense_down_timer = 0.0
-	if status_label != null:
-		status_label.visible = false
+	enemy_hitbox.deactivate()
+	if telegraph_mesh != null:
+		telegraph_mesh.visible = false
+	ai_state = AIState.EXTRACTABLE
+	_extract_timer = 7.5
+	current_hp = 0.0
+	if hurtbox != null:
+		hurtbox.is_invulnerable = true
+	if body_mesh != null:
+		body_mesh.material_override = _remnant_mat
+	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(0.62, 0.24, 1.0), 3.2, 0.35)
 	DamageNumbers.spawn_callout(
 		get_tree().current_scene,
 		global_position + Vector3(0.0, 2.5, 0.0),
-		"SENTINEL DEFEATED — REFORMING",
-		Color(1.0, 0.55, 0.35, 1.0)
+		"✦ SHADE REMNANT — PRESS [G] TO EXTRACT! ✦",
+		Color(0.78, 0.48, 1.0, 1.0)
 	)
+	_update_hp_display()
+
+
+func _finish_respawn() -> void:
+	if hurtbox != null:
+		hurtbox.is_invulnerable = false
+	if body_mesh != null:
+		body_mesh.material_override = null
+		body_mesh.rotation_degrees.x = 0.0
+	_defense_down_timer = 0.0
+	_frost_timer = 0.0
 	current_hp = max_hp
 	_trail_ratio = 1.0
 	global_position = _spawn_pos
+	ai_state = AIState.RECOVERY
+	_state_timer = 1.1
 	_update_hp_display()
 
 
 func _trigger_hit_flash() -> void:
-	if body_mesh == null:
+	if body_mesh == null or ai_state == AIState.EXTRACTABLE:
 		return
 	_flash_id += 1
 	var my_id := _flash_id

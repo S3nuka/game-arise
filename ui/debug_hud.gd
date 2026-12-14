@@ -41,6 +41,14 @@ extends CanvasLayer
 @onready var askill_label: Label = $LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow/ActiveSkillBox/ASkillLabel
 @onready var askill_bar: ProgressBar = $LoadoutPanel/MarginContainer/VBoxContainer/SkillsRow/ActiveSkillBox/ASkillBar
 
+@onready var legion_header: Label = $LegionPanel/MarginContainer/VBoxContainer/LegionHeader
+@onready var legion_roster: Label = $LegionPanel/MarginContainer/VBoxContainer/LegionRoster
+@onready var legion_btn_label: Label = $LegionPanel/MarginContainer/VBoxContainer/LegionBtnLabel
+@onready var aria_label: Label = $LegionPanel/MarginContainer/VBoxContainer/SupportsRow/AriaLabel
+@onready var kaelen_label: Label = $LegionPanel/MarginContainer/VBoxContainer/SupportsRow/KaelenLabel
+@onready var extract_panel: PanelContainer = $ExtractPanel
+@onready var extract_label: Label = $ExtractPanel/MarginContainer/ExtractLabel
+
 var _locked_target_name: String = "None (Free Orbit)"
 var _flash_alpha: float = 0.0
 var _flash_fade_speed: float = 2.0
@@ -54,6 +62,7 @@ func _ready() -> void:
 	combo_box.visible = false
 	qte_panel.visible = false
 	boss_panel.visible = false
+	extract_panel.visible = false
 	screen_flash.color.a = 0.0
 	_refresh_labels()
 
@@ -74,6 +83,12 @@ func _process(delta: float) -> void:
 		var pulse_scale := 1.0 + sin(_qte_pulse) * 0.045
 		qte_panel.pivot_offset = qte_panel.size * 0.5
 		qte_panel.scale = Vector2(pulse_scale, pulse_scale)
+
+	if extract_panel.visible:
+		_qte_pulse += real_delta * 8.0
+		var ex_scale := 1.0 + sin(_qte_pulse) * 0.04
+		extract_panel.pivot_offset = extract_panel.size * 0.5
+		extract_panel.scale = Vector2(ex_scale, ex_scale)
 
 
 func set_locked_target_name(target_name: String) -> void:
@@ -165,6 +180,36 @@ func update_boss_hud(data: Dictionary) -> void:
 	else:
 		boss_break_bar.value = brk
 		boss_break_text.text = "BREAK GAUGE  %d / %d  (ARMORED)" % [roundi(brk), roundi(max_brk)]
+
+
+func update_legion_hud(state: Dictionary) -> void:
+	var count: int = int(state.get("deck_count", 0))
+	var max_d: int = int(state.get("max_deck", 4))
+	legion_header.text = "✦ SHADOW LEGION DECK (%d / %d)" % [count, max_d]
+
+	var names: Array = state.get("deck_names", [])
+	legion_roster.text = ", ".join(names)
+
+	var active_t: float = float(state.get("legion_active", 0.0))
+	var l_cd: float = float(state.get("legion_cd", 0.0))
+	if active_t > 0.05:
+		legion_btn_label.text = "[T] LEGION DEPLOYED (%.1fs) | CD %.1fs" % [active_t, l_cd]
+	elif l_cd > 0.05:
+		legion_btn_label.text = "[T] Summon Legion (CD %.1fs)" % l_cd
+	else:
+		legion_btn_label.text = "[T] Summon Legion (READY)"
+
+	var a_cd: float = float(state.get("aria_cd", 0.0))
+	aria_label.text = "[C] Aria: READY" if a_cd <= 0.05 else "[C] Aria: %.1fs" % a_cd
+
+	var k_cd: float = float(state.get("kaelen_cd", 0.0))
+	kaelen_label.text = "[V] Kaelen: READY" if k_cd <= 0.05 else "[V] Kaelen: %.1fs" % k_cd
+
+
+func update_extraction_prompt(available: bool, remnant_name: String) -> void:
+	extract_panel.visible = available
+	if available:
+		extract_label.text = "✦ [ G ]  EXTRACT SHADE: %s! ✦" % remnant_name.to_upper()
 
 
 func _on_screen_flash_requested(color: Color, duration: float) -> void:
