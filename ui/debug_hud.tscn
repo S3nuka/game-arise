@@ -1,21 +1,70 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://ui/debug_hud.gd" id="1_hud"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.04, 0.05, 0.09, 0.78)
+bg_color = Color(0.04, 0.05, 0.09, 0.8)
 border_width_left = 2
 border_color = Color(0.32, 0.56, 1, 0.9)
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.06, 0.08, 0.14, 0.92)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.18, 0.82, 0.62, 0.95)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dash_fill"]
+bg_color = Color(0.32, 0.78, 1, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qte_panel"]
+bg_color = Color(0.08, 0.05, 0.18, 0.9)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 3
+border_width_bottom = 1
+border_color = Color(0.62, 0.38, 1, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qte_fill"]
+bg_color = Color(0.66, 0.42, 1, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
 [node name="DebugHUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
+
+[node name="ScreenFlash" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.4, 0.88, 1, 0)
 
 [node name="PanelContainer" type="PanelContainer" parent="."]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 530.0
+offset_right = 630.0
 offset_bottom = 136.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -34,7 +83,7 @@ theme_override_constants/separation = 4
 layout_mode = 2
 theme_override_colors/font_color = Color(0.48, 0.72, 1, 1)
 theme_override_font_sizes/font_size = 15
-text = "PROJECT ARISE — MILESTONE 2 (3-HIT COMBO & COMBAT JUICE)"
+text = "PROJECT ARISE — MILESTONE 3 (EXTREME EVASION & SHADOW STEP QTE)"
 
 [node name="StatusLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -52,7 +101,7 @@ text = "Lock-On [Tab / MMB]: None (Free Orbit)"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.74, 0.86, 1)
 theme_override_font_sizes/font_size = 12
-text = "LMB / J: 3-Hit Combo  |  WASD: Move  |  Shift: Sprint  |  Tab: Lock-On  |  Esc: Cursor"
+text = "LMB/J: Combo  |  RMB/K: Dash (Extreme Evasion)  |  Q: Shadow Step QTE  |  Tab: Lock-On"
 
 [node name="ComboContainer" type="VBoxContainer" parent="."]
 anchors_preset = 1
@@ -82,3 +131,135 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 15
 text = "TOTAL DMG: 180"
 horizontal_alignment = 2
+
+[node name="PlayerVitalsPanel" type="PanelContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -102.0
+offset_right = 340.0
+offset_bottom = -20.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="PlayerVitalsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PlayerVitalsPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HPBar" type="ProgressBar" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+max_value = 500.0
+value = 500.0
+show_percentage = false
+
+[node name="HPText" type="Label" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer/HPBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.96, 1, 0.98, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.04, 0.08, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 13
+text = "HP  500 / 500"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DashRow" type="HBoxContainer" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DashLabel" type="Label" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer/DashRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.86, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "DASH"
+
+[node name="Dash1" type="ProgressBar" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer/DashRow"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_dash_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="Dash2" type="ProgressBar" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer/DashRow"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_dash_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="Dash3" type="ProgressBar" parent="PlayerVitalsPanel/MarginContainer/VBoxContainer/DashRow"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_dash_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="QTEPanel" type="PanelContainer" parent="."]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -165.0
+offset_top = -132.0
+offset_right = 165.0
+offset_bottom = -64.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_qte_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="QTEPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="VBoxContainer" type="VBoxContainer" parent="QTEPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="QTELabel" type="Label" parent="QTEPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.75, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.02, 0.12, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+text = "[ Q ]  SHADOW STEP — QTE READY!"
+horizontal_alignment = 1
+
+[node name="QTETimerBar" type="ProgressBar" parent="QTEPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_qte_fill")
+max_value = 3.5
+value = 3.5
+show_percentage = false

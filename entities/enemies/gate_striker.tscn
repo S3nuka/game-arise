@@ -1,0 +1,142 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://entities/enemies/gate_striker.gd" id="1_striker"]
+[ext_resource type="Script" path="res://systems/combat/hurtbox.gd" id="2_hurtbox"]
+[ext_resource type="Script" path="res://systems/combat/hitbox.gd" id="3_hitbox"]
+[ext_resource type="Shader" path="res://vfx/enemy_hp_bar.gdshader" id="4_hp_shader"]
+[ext_resource type="Shader" path="res://vfx/telegraph_zone.gdshader" id="5_telegraph_shader"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.58
+height = 2.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+albedo_color = Color(0.14, 0.09, 0.16, 1)
+metallic = 0.55
+roughness = 0.32
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+material = SubResource("StandardMaterial3D_armor")
+radius = 0.58
+height = 2.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crimson"]
+albedo_color = Color(1, 0.2, 0.28, 1)
+emission_enabled = true
+emission = Color(1, 0.14, 0.24, 1)
+emission_energy_multiplier = 2.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_visor"]
+material = SubResource("StandardMaterial3D_crimson")
+size = Vector3(0.68, 0.18, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_blade"]
+material = SubResource("StandardMaterial3D_crimson")
+size = Vector3(0.14, 0.08, 1.65)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_telegraph"]
+render_priority = 2
+shader = ExtResource("5_telegraph_shader")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_telegraph"]
+material = SubResource("ShaderMaterial_telegraph")
+size = Vector2(6.2, 6.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_enemy_hitbox"]
+size = Vector3(2.8, 1.8, 2.8)
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+material = SubResource("StandardMaterial3D_crimson")
+inner_radius = 0.92
+outer_radius = 1.04
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
+radius = 0.78
+height = 2.5
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hpbar"]
+render_priority = 5
+shader = ExtResource("4_hp_shader")
+
+[sub_resource type="QuadMesh" id="QuadMesh_hpbar"]
+material = SubResource("ShaderMaterial_hpbar")
+size = Vector2(1.85, 0.15)
+
+[node name="GateStriker" type="CharacterBody3D"]
+script = ExtResource("1_striker")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.175, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="VisualPivot" type="Node3D" parent="."]
+
+[node name="BodyMesh" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.175, 0)
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="GlowingVisor" type="MeshInstance3D" parent="VisualPivot/BodyMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, -0.44)
+mesh = SubResource("BoxMesh_visor")
+
+[node name="CrimsonBlade" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.68, 1.12, -0.52)
+mesh = SubResource("BoxMesh_blade")
+
+[node name="SlashOrigin" type="Node3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -0.35)
+
+[node name="TelegraphZone" type="MeshInstance3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_telegraph")
+
+[node name="EnemyHitbox" type="Area3D" parent="VisualPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -1.45)
+script = ExtResource("3_hitbox")
+target_team = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VisualPivot/EnemyHitbox"]
+shape = SubResource("BoxShape3D_enemy_hitbox")
+
+[node name="LockPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+
+[node name="LockRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+visible = false
+mesh = SubResource("TorusMesh_ring")
+
+[node name="Hurtbox" type="Area3D" parent="."]
+script = ExtResource("2_hurtbox")
+team = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CapsuleShape3D_hurtbox")
+
+[node name="HPBar3D" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_hpbar")
+
+[node name="HPLabel3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0)
+pixel_size = 0.0042
+billboard = 1
+no_depth_test = true
+text = "Gate Sentinel Striker  1500 / 1500"
+font_size = 32
+outline_size = 9
+
+[node name="StatusLabel3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.16, 0)
+visible = false
+pixel_size = 0.0044
+billboard = 1
+no_depth_test = true
+modulate = Color(0.82, 0.56, 1, 1)
+text = "▼ DEF DOWN +35% DMG"
+font_size = 30
+outline_size = 9

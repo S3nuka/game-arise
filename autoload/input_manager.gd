@@ -21,6 +21,13 @@ func _ready() -> void:
 	_register_key_action("attack_light", [KEY_J])
 	_add_mouse_button("attack_light", MOUSE_BUTTON_LEFT)
 
+	# Dash / Extreme Evasion supports both Right-Click and K
+	_register_key_action("dash", [KEY_K])
+	_add_mouse_button("dash", MOUSE_BUTTON_RIGHT)
+
+	# Conditional QTE counter skill (Shadow Step)
+	_register_key_action("qte_skill", [KEY_Q])
+
 
 func _register_key_action(action_name: String, keys: Array[Key]) -> void:
 	if not InputMap.has_action(action_name):

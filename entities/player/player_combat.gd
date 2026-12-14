@@ -83,7 +83,69 @@ func is_attacking() -> bool:
 	return state != State.IDLE
 
 
+func cancel_attack() -> void:
+	weapon_hitbox.deactivate()
+	state = State.IDLE
+	_attack_buffered = false
+
+
+func execute_shadow_step_strike(target_enemy: Node3D) -> void:
+	cancel_attack()
+	combo_index = 2
+	state = State.ACTIVE
+	_state_timer = 0.16
+	_state_elapsed = 0.0
+
+	if target_enemy != null and is_instance_valid(target_enemy):
+		var to_enemy := target_enemy.global_position - player.global_position
+		to_enemy.y = 0.0
+		_attack_dir = to_enemy.normalized() if to_enemy.length_squared() > 0.001 else Vector3.FORWARD
+	else:
+		_attack_dir = player.acquire_combat_facing_direction()
+
+	player.snap_visual_towards(_attack_dir)
+
+	var packet := DamagePacket.new()
+	packet.attacker = player
+	packet.amount = 155.0 * 1.65
+	packet.is_crit = true
+	packet.is_finisher = true
+	packet.break_damage = 45.0
+	packet.knockback_dir = _attack_dir
+	packet.knockback_force = 8.5
+	packet.applies_defense_down = true
+	packet.defense_down_duration = 8.0
+	packet.causes_stagger = true
+
+	weapon_hitbox.scale = Vector3(1.45, 1.25, 1.45)
+	weapon_hitbox.activate(packet)
+
+	# Signature Shadow Step deep-violet & electric-cyan twin ambush X-slash
+	SlashVFX.spawn_slash(
+		slash_origin,
+		Vector3(0.0, 0.1, -0.18),
+		-32.0,
+		1.0,
+		1.48,
+		Color(0.55, 0.95, 1.0),
+		Color(0.52, 0.12, 1.0),
+		0.28
+	)
+	SlashVFX.spawn_slash(
+		slash_origin,
+		Vector3(0.0, 0.1, -0.18),
+		32.0,
+		-1.0,
+		1.48,
+		Color(0.88, 0.42, 1.0),
+		Color(0.24, 0.08, 0.65),
+		0.28
+	)
+
+
 func request_light_attack() -> void:
+	if player.is_dashing():
+		return
 	if state == State.IDLE:
 		combo_index = 0
 		_begin_windup()

@@ -93,3 +93,73 @@ static func spawn_hit_sparks(
 
 	var cleanup := scene_root.get_tree().create_timer(0.5)
 	cleanup.timeout.connect(particles.queue_free)
+
+
+static func spawn_shockwave_ring(
+	scene_root: Node,
+	world_pos: Vector3,
+	color: Color = Color(0.42, 0.88, 1.0),
+	max_scale: float = 3.2,
+	duration: float = 0.34
+) -> void:
+	if scene_root == null:
+		return
+
+	var ring_inst := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.78
+	torus.outer_radius = 0.92
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.92)
+	torus.material = mat
+
+	ring_inst.mesh = torus
+	ring_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_root.add_child(ring_inst)
+	ring_inst.global_position = world_pos + Vector3(0.0, 0.08, 0.0)
+	ring_inst.scale = Vector3(0.35, 1.0, 0.35)
+
+	var tween := scene_root.create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.set_parallel(true)
+	tween.tween_property(ring_inst, "scale", Vector3(max_scale, 1.0, max_scale), duration)\
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(mat, "albedo_color:a", 0.0, duration)
+	tween.chain().tween_callback(ring_inst.queue_free)
+
+
+static func spawn_dash_afterimage(
+	scene_root: Node,
+	world_transform: Transform3D,
+	tint: Color = Color(0.36, 0.74, 1.0, 0.52)
+) -> void:
+	if scene_root == null:
+		return
+
+	var ghost := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.41
+	cap.height = 1.82
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = tint
+	cap.material = mat
+
+	ghost.mesh = cap
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scene_root.add_child(ghost)
+	ghost.global_transform = world_transform
+	ghost.global_position += Vector3(0.0, 0.9, 0.0)
+
+	var tween := scene_root.create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.tween_property(mat, "albedo_color:a", 0.0, 0.28)\
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(ghost.queue_free)

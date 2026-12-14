@@ -1,10 +1,11 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scenes/arenas/training_gate.gd" id="1_arena"]
 [ext_resource type="Shader" path="res://vfx/arena_grid.gdshader" id="2_grid_shader"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://entities/enemies/target_dummy.tscn" id="4_dummy"]
 [ext_resource type="PackedScene" path="res://ui/debug_hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://entities/enemies/gate_striker.tscn" id="6_striker"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_gate"]
 sky_top_color = Color(0.02, 0.03, 0.08, 1)
@@ -79,14 +80,13 @@ light_color = Color(0.35, 0.58, 1, 1)
 light_energy = 4.5
 omni_range = 18.0
 
-[node name="TargetDummy" parent="." instance=ExtResource("4_dummy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, 0, -4)
+[node name="GateStriker" parent="." instance=ExtResource("6_striker")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -4.5)
 
-[node name="TargetDummy2" parent="." instance=ExtResource("4_dummy")]
-transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 1.5, 0, -4.6)
-display_name = "Shadow Gate Guard (Dummy)"
+[node name="TargetDummy" parent="." instance=ExtResource("4_dummy")]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -7.5, 0, -3.5)
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 6.5)
 
 [node name="DebugHUD" parent="." instance=ExtResource("5_hud")]

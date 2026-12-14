@@ -1,7 +1,6 @@
 extends Node3D
-## Milestone 1: 3D Training Gate Arena.
-## Connects the scene's Environment & Lights to GraphicsManager so pressing F4
-## dynamically scales lighting, shadows, reflections, and volumetric fog.
+## Milestone 1–3: 3D Training Gate Arena.
+## Connects lighting to GraphicsManager and wires Player combat signals to the HUD.
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun_light: DirectionalLight3D = $SunLight
@@ -19,17 +18,21 @@ func _ready() -> void:
 		accent_lights
 	)
 	player.lock_target_changed.connect(debug_hud.set_locked_target_name)
+	player.hp_changed.connect(debug_hud.update_player_hp)
+	player.dash_changed.connect(debug_hud.update_player_dash)
+	player.qte_state_changed.connect(debug_hud.update_qte_state)
+
+	debug_hud.update_player_hp(player.current_hp, player.max_hp)
+	debug_hud.update_player_dash(player.dash_charges, player.max_dash_charges, 0.0)
 	_spawn_arena_pillars()
 
 
 func _process(delta: float) -> void:
-	# Gently rotate the dungeon Gate ring for atmosphere
 	if portal_ring != null:
 		portal_ring.rotate_z(delta * 0.45)
 
 
 func _spawn_arena_pillars() -> void:
-	# Generates 8 glowing monolith pillars around the circular Gate perimeter
 	var pillar_mat := StandardMaterial3D.new()
 	pillar_mat.albedo_color = Color(0.08, 0.09, 0.15)
 	pillar_mat.roughness = 0.4

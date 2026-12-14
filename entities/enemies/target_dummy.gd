@@ -21,6 +21,7 @@ var _pulse_time: float = 0.0
 var _jolt_offset: Vector3 = Vector3.ZERO
 var _trail_ratio: float = 1.0
 var _regen_delay: float = 0.0
+var _defense_down_timer: float = 0.0
 var _flash_mat: StandardMaterial3D
 var _hp_shader_mat: ShaderMaterial
 var _flash_id: int = 0
@@ -71,6 +72,9 @@ func _process(delta: float) -> void:
 		_hp_shader_mat.set_shader_parameter("hp_ratio", target_ratio)
 		_hp_shader_mat.set_shader_parameter("trail_ratio", _trail_ratio)
 
+	if _defense_down_timer > 0.0:
+		_defense_down_timer = maxf(0.0, _defense_down_timer - delta)
+
 	# Auto-refill dummy HP after 3.5s out of combat so you can practice combos infinitely
 	if current_hp < max_hp:
 		_regen_delay -= delta
@@ -93,7 +97,16 @@ func set_targeted(targeted: bool) -> void:
 
 
 func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
-	var dmg_int := maxi(1, roundi(packet.amount))
+	var mult := 1.35 if _defense_down_timer > 0.0 else 1.0
+	var dmg_int := maxi(1, roundi(packet.amount * mult))
+	if packet.applies_defense_down:
+		_defense_down_timer = maxf(_defense_down_timer, packet.defense_down_duration)
+		DamageNumbers.spawn_callout(
+			get_tree().current_scene,
+			global_position + Vector3(0.0, 2.9, 0.0),
+			"▼ DEFENSE DOWN!",
+			Color(0.76, 0.46, 1.0, 1.0)
+		)
 	current_hp = maxf(0.0, current_hp - float(dmg_int))
 	_regen_delay = 3.5
 

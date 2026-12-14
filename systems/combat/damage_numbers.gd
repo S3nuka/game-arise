@@ -64,3 +64,40 @@ static func spawn(
 		.set_delay(0.33)
 
 	tween.chain().tween_callback(label.queue_free)
+
+
+static func spawn_callout(
+	parent_scene: Node,
+	world_pos: Vector3,
+	message: String,
+	color: Color = Color(0.45, 0.92, 1.0, 1.0)
+) -> void:
+	if parent_scene == null:
+		return
+
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.render_priority = 12
+	label.outline_render_priority = 11
+	label.pixel_size = 0.0052
+	label.font_size = 44
+	label.text = message
+	label.modulate = color
+	label.outline_size = 12
+	label.outline_modulate = Color(0.03, 0.04, 0.10, 0.96)
+
+	parent_scene.add_child(label)
+	label.global_position = world_pos
+	label.scale = Vector3.ONE * 0.4
+
+	var tween := parent_scene.create_tween()
+	tween.set_ignore_time_scale(true)
+	tween.set_parallel(true)
+	tween.tween_property(label, "global_position", world_pos + Vector3(0.0, 0.95, 0.0), 0.70)\
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "scale", Vector3.ONE * 1.15, 0.12)\
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 0.25).set_delay(0.45)
+	tween.tween_property(label, "outline_modulate:a", 0.0, 0.25).set_delay(0.45)
+	tween.chain().tween_callback(label.queue_free)

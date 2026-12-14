@@ -10,3 +10,8 @@ var break_damage: float = 10.0
 var knockback_dir: Vector3 = Vector3.ZERO
 var knockback_force: float = 3.5
 var hit_position: Vector3 = Vector3.ZERO
+
+# Status & QTE counter modifiers (Milestone 3+)
+var applies_defense_down: bool = false
+var defense_down_duration: float = 8.0
+var causes_stagger: bool = false
