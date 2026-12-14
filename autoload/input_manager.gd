@@ -1,0 +1,35 @@
+extends Node
+## Registers clean, readable default keybindings at startup so controls work
+## out of the box across every machine without fragile binary serialized blobs.
+
+
+func _ready() -> void:
+	_register_key_action("move_forward", [KEY_W, KEY_UP])
+	_register_key_action("move_back", [KEY_S, KEY_DOWN])
+	_register_key_action("move_left", [KEY_A, KEY_LEFT])
+	_register_key_action("move_right", [KEY_D, KEY_RIGHT])
+	_register_key_action("sprint", [KEY_SHIFT])
+	_register_key_action("jump", [KEY_SPACE])
+	_register_key_action("cycle_graphics", [KEY_F4])
+	_register_key_action("toggle_cursor", [KEY_ESCAPE])
+
+	# Lock-on supports both Tab and Middle Mouse Click
+	_register_key_action("lock_on", [KEY_TAB])
+	_add_mouse_button("lock_on", MOUSE_BUTTON_MIDDLE)
+
+
+func _register_key_action(action_name: String, keys: Array[Key]) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	for key_code in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key_code
+		InputMap.action_add_event(action_name, ev)
+
+
+func _add_mouse_button(action_name: String, button: MouseButton) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action_name, ev)
