@@ -149,7 +149,8 @@ func try_weapon_skill() -> bool:
 		return false
 
 	var w := active_weapon()
-	_weapon_skill_cds[active_slot] = w.skill_cooldown
+	var cdr: float = float(HunterSystem.get_derived_stats().get("cdr_mult", 1.0))
+	_weapon_skill_cds[active_slot] = w.skill_cooldown * cdr
 	_emit_loadout_state()
 
 	if w.style == WeaponData.Style.DUAL_DAGGERS:
@@ -163,7 +164,8 @@ func try_active_break_skill() -> bool:
 	if player.is_dashing() or _active_skill_cd > 0.0:
 		return false
 
-	_active_skill_cd = ACTIVE_BREAK_SKILL_CD
+	var cdr: float = float(HunterSystem.get_derived_stats().get("cdr_mult", 1.0))
+	_active_skill_cd = ACTIVE_BREAK_SKILL_CD * cdr
 	_emit_loadout_state()
 	_cast_deaths_dance_break()
 	return true
@@ -201,13 +203,16 @@ func execute_shadow_step_strike(target_enemy: Node3D) -> void:
 
 	player.snap_visual_towards(_attack_dir)
 
+	var derived := HunterSystem.get_derived_stats()
 	var atk_mult: float = float(player.call("get_atk_multiplier"))
+	var crit_mult: float = float(derived.get("crit_dmg_mult", 1.65))
+	var brk_mult: float = float(derived.get("break_mult", 1.0))
 	var packet := DamagePacket.new()
 	packet.attacker = player
-	packet.amount = 160.0 * 1.65 * atk_mult
+	packet.amount = 160.0 * crit_mult * atk_mult
 	packet.is_crit = true
 	packet.is_finisher = true
-	packet.break_damage = 55.0
+	packet.break_damage = 55.0 * brk_mult
 	packet.knockback_dir = _attack_dir
 	packet.knockback_force = 8.5
 	packet.applies_defense_down = true
@@ -301,19 +306,23 @@ func _begin_active_swing() -> void:
 	_state_timer = w.combo_actives[combo_index]
 	_state_elapsed = 0.0
 
+	var derived := HunterSystem.get_derived_stats()
 	var is_finisher := (combo_index == 2)
-	var crit_rate := w.finisher_crit_chance if is_finisher else w.base_crit_chance
-	var is_crit := randf() < crit_rate
+	var crit_rate := (w.finisher_crit_chance if is_finisher else w.base_crit_chance) + float(derived.get("crit_rate_bonus", 0.0))
+	var is_crit := randf() < clampf(crit_rate, 0.0, 0.95)
+	var crit_mult: float = float(derived.get("crit_dmg_mult", 1.65))
+	var min_floor: float = float(derived.get("min_dmg_floor", 0.92))
+	var brk_mult: float = float(derived.get("break_mult", 1.0))
 	var atk_mult: float = float(player.call("get_atk_multiplier"))
 	var base_dmg: float = w.combo_damages[combo_index] * atk_mult
-	var final_dmg := base_dmg * (1.65 if is_crit else 1.0) * randf_range(0.95, 1.06)
+	var final_dmg := base_dmg * (crit_mult if is_crit else 1.0) * randf_range(min_floor, 1.06)
 
 	var packet := DamagePacket.new()
 	packet.attacker = player
 	packet.amount = final_dmg
 	packet.is_crit = is_crit
 	packet.is_finisher = is_finisher
-	packet.break_damage = w.combo_break_damages[combo_index]
+	packet.break_damage = w.combo_break_damages[combo_index] * brk_mult
 	packet.knockback_dir = _attack_dir
 	packet.knockback_force = 7.2 if is_finisher else 3.5
 
@@ -363,15 +372,18 @@ func _cast_phantom_flurry(w: WeaponData) -> void:
 		if my_id != _skill_action_id:
 			return
 		_apply_forward_lunge(11.5)
+		var derived := HunterSystem.get_derived_stats()
 		var is_last := (hit_idx == 2)
-		var is_crit := randf() < 0.45
+		var is_crit := randf() < clampf(0.45 + float(derived.get("crit_rate_bonus", 0.0)), 0.0, 0.95)
+		var crit_mult: float = float(derived.get("crit_dmg_mult", 1.65))
+		var brk_mult: float = float(derived.get("break_mult", 1.0))
 		var atk_mult: float = float(player.call("get_atk_multiplier"))
 		var pkt := DamagePacket.new()
 		pkt.attacker = player
-		pkt.amount = (w.skill_damage / 3.0) * atk_mult * (1.65 if is_crit else 1.0) * (1.25 if is_last else 1.0)
+		pkt.amount = (w.skill_damage / 3.0) * atk_mult * (crit_mult if is_crit else 1.0) * (1.25 if is_last else 1.0)
 		pkt.is_crit = is_crit
 		pkt.is_finisher = is_last
-		pkt.break_damage = w.skill_break_damage / 3.0
+		pkt.break_damage = (w.skill_break_damage / 3.0) * brk_mult
 		pkt.knockback_dir = _attack_dir
 		pkt.knockback_force = 6.5 if is_last else 2.2
 
@@ -425,14 +437,17 @@ func _cast_earthshatter_slam(w: WeaponData) -> void:
 	greatsword.position = Vector3(0.15, 0.55, -0.92)
 	greatsword.rotation_degrees = Vector3(-35.0, 12.0, 0.0)
 
+	var derived := HunterSystem.get_derived_stats()
 	var atk_mult: float = float(player.call("get_atk_multiplier"))
-	var is_crit := randf() < 0.38
+	var is_crit := randf() < clampf(0.38 + float(derived.get("crit_rate_bonus", 0.0)), 0.0, 0.95)
+	var crit_mult: float = float(derived.get("crit_dmg_mult", 1.65))
+	var brk_mult: float = float(derived.get("break_mult", 1.0))
 	var pkt := DamagePacket.new()
 	pkt.attacker = player
-	pkt.amount = w.skill_damage * atk_mult * (1.65 if is_crit else 1.0)
+	pkt.amount = w.skill_damage * atk_mult * (crit_mult if is_crit else 1.0)
 	pkt.is_crit = is_crit
 	pkt.is_finisher = true
-	pkt.break_damage = w.skill_break_damage
+	pkt.break_damage = w.skill_break_damage * brk_mult
 	pkt.knockback_dir = _attack_dir
 	pkt.knockback_force = 10.5
 	pkt.causes_stagger = true
@@ -488,14 +503,17 @@ func _cast_deaths_dance_break() -> void:
 		return
 
 	player.set_combat_step_velocity(Vector3.ZERO)
+	var derived := HunterSystem.get_derived_stats()
 	var atk_mult: float = float(player.call("get_atk_multiplier"))
-	var is_crit := randf() < 0.45
+	var is_crit := randf() < clampf(0.45 + float(derived.get("crit_rate_bonus", 0.0)), 0.0, 0.95)
+	var crit_mult: float = float(derived.get("crit_dmg_mult", 1.65))
+	var brk_mult: float = float(derived.get("break_mult", 1.0))
 	var pkt := DamagePacket.new()
 	pkt.attacker = player
-	pkt.amount = ACTIVE_BREAK_SKILL_DMG * atk_mult * (1.65 if is_crit else 1.0)
+	pkt.amount = ACTIVE_BREAK_SKILL_DMG * atk_mult * (crit_mult if is_crit else 1.0)
 	pkt.is_crit = is_crit
 	pkt.is_finisher = true
-	pkt.break_damage = ACTIVE_BREAK_SKILL_BREAK
+	pkt.break_damage = ACTIVE_BREAK_SKILL_BREAK * brk_mult
 	pkt.knockback_dir = _attack_dir
 	pkt.knockback_force = 8.0
 	pkt.causes_stagger = true

@@ -42,6 +42,9 @@ func _ready() -> void:
 	_register_key_action("support_1", [KEY_C, KEY_4])
 	_register_key_action("support_2", [KEY_V, KEY_5])
 
+	# Milestone 6: "The System" RPG Window (Stats, Artifacts & E-to-S Rank Gates)
+	_register_key_action("toggle_system_menu", [KEY_P, KEY_H, KEY_I])
+
 
 func _register_key_action(action_name: String, keys: Array[Key]) -> void:
 	if not InputMap.has_action(action_name):

@@ -8,6 +8,9 @@ extends Node3D
 @onready var portal_light: OmniLight3D = $GatePortal/PortalLight
 @onready var player: CharacterBody3D = $Player
 @onready var commander_boss: CharacterBody3D = $CommanderBoss
+@onready var gate_striker: CharacterBody3D = $GateStriker
+@onready var gate_manager: Node = $GateManager
+@onready var system_menu: CanvasLayer = $SystemMenu
 @onready var debug_hud: CanvasLayer = $DebugHUD
 @onready var portal_ring: MeshInstance3D = $GatePortal/OuterRing
 
@@ -35,6 +38,11 @@ func _ready() -> void:
 
 	if commander_boss != null:
 		commander_boss.connect("boss_hud_updated", debug_hud.update_boss_hud)
+
+	var free_enemies: Array[Node3D] = [commander_boss, gate_striker]
+	gate_manager.call("setup", self, player, debug_hud, free_enemies)
+	gate_manager.connect("gate_hud_updated", debug_hud.update_gate_hud)
+	system_menu.set("gate_manager", gate_manager)
 
 	debug_hud.update_player_hp(player.current_hp, player.max_hp)
 	debug_hud.update_player_dash(player.dash_charges, player.max_dash_charges, 0.0)

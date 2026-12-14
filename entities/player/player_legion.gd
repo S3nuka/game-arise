@@ -150,16 +150,19 @@ func try_summon_legion() -> bool:
 			s.queue_free()
 	_active_summons.clear()
 
-	_legion_cd = LEGION_COOLDOWN
+	var derived := HunterSystem.get_derived_stats()
+	_legion_cd = LEGION_COOLDOWN * float(derived.get("legion_cd_mult", 1.0))
 	_legion_active_timer = LEGION_DURATION
 
 	var scene_root := get_tree().current_scene
 	var total := legion_deck.size()
+	var legion_atk_mult: float = float(derived.get("legion_atk_mult", 1.0))
 
 	for i in range(total):
 		var summon := SHADOW_SUMMON_SCENE.instantiate() as CharacterBody3D
 		var entry: Dictionary = legion_deck[i].duplicate()
 		entry["duration"] = LEGION_DURATION
+		entry["damage"] = float(entry.get("damage", 36.0)) * legion_atk_mult
 
 		var angle := (TAU / float(total)) * float(i) + 0.35
 		var spawn_offset := Vector3(cos(angle) * 2.1, 0.1, sin(angle) * 2.1)
@@ -188,7 +191,8 @@ func try_support_aria() -> bool:
 	if _aria_cd > 0.0:
 		return false
 
-	_aria_cd = ARIA_COOLDOWN
+	var cdr: float = float(HunterSystem.get_derived_stats().get("cdr_mult", 1.0))
+	_aria_cd = ARIA_COOLDOWN * cdr
 	var scene_root := get_tree().current_scene
 	var right_dir := player.global_transform.basis.x
 	var spawn_pos := player.global_position + right_dir * 1.6
@@ -224,7 +228,8 @@ func try_support_kaelen() -> bool:
 	if target == null:
 		return false
 
-	_kaelen_cd = KAELEN_COOLDOWN
+	var cdr: float = float(HunterSystem.get_derived_stats().get("cdr_mult", 1.0))
+	_kaelen_cd = KAELEN_COOLDOWN * cdr
 	var scene_root := get_tree().current_scene
 
 	var to_target := target.global_position - player.global_position

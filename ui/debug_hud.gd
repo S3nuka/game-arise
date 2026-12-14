@@ -48,6 +48,9 @@ extends CanvasLayer
 @onready var kaelen_label: Label = $LegionPanel/MarginContainer/VBoxContainer/SupportsRow/KaelenLabel
 @onready var extract_panel: PanelContainer = $ExtractPanel
 @onready var extract_label: Label = $ExtractPanel/MarginContainer/ExtractLabel
+@onready var hunter_rpg_label: Label = $PanelContainer/MarginContainer/VBoxContainer/HunterRPGLabel
+@onready var gate_tracker_panel: PanelContainer = $GateTrackerPanel
+@onready var gate_tracker_label: Label = $GateTrackerPanel/MarginContainer/GateTrackerLabel
 
 var _locked_target_name: String = "None (Free Orbit)"
 var _flash_alpha: float = 0.0
@@ -63,7 +66,9 @@ func _ready() -> void:
 	qte_panel.visible = false
 	boss_panel.visible = false
 	extract_panel.visible = false
+	gate_tracker_panel.visible = false
 	screen_flash.color.a = 0.0
+	HunterSystem.stats_changed.connect(func(_d: Dictionary) -> void: _refresh_labels())
 	_refresh_labels()
 
 
@@ -212,6 +217,26 @@ func update_extraction_prompt(available: bool, remnant_name: String) -> void:
 		extract_label.text = "✦ [ G ]  EXTRACT SHADE: %s! ✦" % remnant_name.to_upper()
 
 
+func update_gate_hud(info: Dictionary) -> void:
+	var active: bool = bool(info.get("active", false))
+	gate_tracker_panel.visible = active
+	if not active:
+		return
+
+	var t_sec := maxi(0, roundi(float(info.get("time_left", 0.0))))
+	var mins := t_sec / 60
+	var secs := t_sec % 60
+	gate_tracker_label.text = "⚔ %s\nWAVE %d / %d   |   ⏱ %02d:%02d" % [
+		str(info.get("title", "GATE")),
+		int(info.get("wave", 1)),
+		int(info.get("max_waves", 3)),
+		mins,
+		secs,
+	]
+	var col := Color(1.0, 0.45, 0.48) if bool(info.get("is_red", false)) else Color(0.55, 0.90, 1.0)
+	gate_tracker_label.add_theme_color_override("font_color", col)
+
+
 func _on_screen_flash_requested(color: Color, duration: float) -> void:
 	screen_flash.color = color
 	_flash_alpha = color.a
@@ -238,3 +263,6 @@ func _refresh_labels() -> void:
 	var fps := Engine.get_frames_per_second()
 	status_label.text = "FPS: %d  |  [F4] %s" % [fps, GraphicsManager.get_tier_name()]
 	target_label.text = "Lock-On [Tab]: %s" % _locked_target_name
+	var cp: int = int(HunterSystem.get_derived_stats().get("combat_power", 500))
+	var pts_tag := " (+%d PTS!)" % HunterSystem.unspent_points if HunterSystem.unspent_points > 0 else ""
+	hunter_rpg_label.text = "Lv.%d  |  CP: %d  |  [P] SYSTEM, GEAR & GATES%s" % [HunterSystem.level, cp, pts_tag]

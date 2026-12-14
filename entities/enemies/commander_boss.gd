@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## - Alternating Cone Cleave & 360° Radial Crimson Nova AoE telegraphs
 
 signal boss_hud_updated(data: Dictionary)
+signal enemy_defeated(enemy_node: Node3D)
 
 enum AIState {
 	IDLE,
@@ -28,6 +29,8 @@ enum AIState {
 @export var cleave_damage: float = 56.0
 @export var nova_damage: float = 84.0
 @export var broken_duration: float = 6.0
+@export var is_gate_spawn: bool = false
+@export var exp_reward: int = 140
 
 @onready var visual_pivot: Node3D = $VisualPivot
 @onready var body_mesh: MeshInstance3D = $VisualPivot/BodyMesh
@@ -463,8 +466,9 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 		)
 
 	# Break Gauge logic: Super Armor & 25% mitigation while unbroken, +60% vulnerability when BROKEN!
-	var armor_mult := 1.60 if is_broken else 0.75
-	var def_down_mult := 1.35 if _defense_down_timer > 0.0 else 1.0
+	var destroyer_bonus: float = float(HunterSystem.get_derived_stats().get("broken_bonus", 0.0)) if (is_broken or _defense_down_timer > 0.0) else 0.0
+	var armor_mult := (1.60 + destroyer_bonus) if is_broken else 0.75
+	var def_down_mult := (1.35 + (destroyer_bonus if not is_broken else 0.0)) if _defense_down_timer > 0.0 else 1.0
 	var dmg_int := maxi(1, roundi(packet.amount * armor_mult * def_down_mult))
 	current_hp = maxf(0.0, current_hp - float(dmg_int))
 
@@ -498,6 +502,21 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 		_respawn_boss()
 
 
+func configure_for_gate(hp_mult: float, atk_mult: float, rank_tag: String, exp_val: int) -> void:
+	is_gate_spawn = true
+	display_name = "[%s BOSS] Commander Valen" % rank_tag
+	max_hp = roundf(4500.0 * hp_mult)
+	current_hp = max_hp
+	max_break = roundf(300.0 * sqrt(hp_mult))
+	current_break = max_break
+	cleave_damage = roundf(56.0 * atk_mult)
+	nova_damage = roundf(84.0 * atk_mult)
+	exp_reward = exp_val
+	_trail_ratio = 1.0
+	_update_overhead_labels()
+	_emit_boss_hud()
+
+
 func can_be_extracted() -> bool:
 	return ai_state == AIState.EXTRACTABLE
 
@@ -527,13 +546,15 @@ func _respawn_boss() -> void:
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
 	ai_state = AIState.EXTRACTABLE
-	_extract_timer = 8.0
+	_extract_timer = 5.5 if is_gate_spawn else 8.0
 	current_hp = 0.0
 	is_broken = false
 	if hurtbox != null:
 		hurtbox.is_invulnerable = true
 	if body_mesh != null:
 		body_mesh.material_override = _remnant_mat
+	HunterSystem.grant_exp(exp_reward)
+	enemy_defeated.emit(self)
 	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(0.66, 0.24, 1.0), 4.8, 0.44)
 	DamageNumbers.spawn_callout(
 		get_tree().current_scene,
@@ -546,6 +567,10 @@ func _respawn_boss() -> void:
 
 
 func _finish_boss_respawn() -> void:
+	if is_gate_spawn:
+		_set_engaged(false)
+		queue_free()
+		return
 	if hurtbox != null:
 		hurtbox.is_invulnerable = false
 	if body_mesh != null:

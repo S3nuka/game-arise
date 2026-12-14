@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scenes/arenas/training_gate.gd" id="1_arena"]
 [ext_resource type="Shader" path="res://vfx/arena_grid.gdshader" id="2_grid_shader"]
@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://ui/debug_hud.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://entities/enemies/gate_striker.tscn" id="6_striker"]
 [ext_resource type="PackedScene" path="res://entities/enemies/commander_boss.tscn" id="7_boss"]
+[ext_resource type="Script" path="res://systems/rpg/gate_manager.gd" id="8_gateman"]
+[ext_resource type="PackedScene" path="res://ui/system_menu.tscn" id="9_sysmenu"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_gate"]
 sky_top_color = Color(0.02, 0.03, 0.08, 1)
@@ -95,3 +97,8 @@ transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -10.5, 0, 
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 7.5)
 
 [node name="DebugHUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="GateManager" type="Node" parent="."]
+script = ExtResource("8_gateman")
+
+[node name="SystemMenu" parent="." instance=ExtResource("9_sysmenu")]

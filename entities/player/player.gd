@@ -84,11 +84,20 @@ func _ready() -> void:
 		player_hurtbox.hit_landed.connect(_on_player_hit_landed)
 		player_hurtbox.perfect_dodge_triggered.connect(_on_perfect_dodge_triggered)
 
+	HunterSystem.stats_changed.connect(_on_hunter_stats_changed)
+	HunterSystem.leveled_up.connect(_on_hunter_leveled_up)
+	_on_hunter_stats_changed(HunterSystem.get_derived_stats())
+	current_hp = max_hp
+
 	hp_changed.emit(current_hp, max_hp)
 	dash_changed.emit(dash_charges, max_dash_charges, 0.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var sys_menu := get_tree().current_scene.get_node_or_null("SystemMenu") as CanvasLayer if get_tree().current_scene != null else null
+	if sys_menu != null and sys_menu.visible:
+		return
+
 	if event.is_action_pressed("toggle_cursor"):
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -165,7 +174,8 @@ func _physics_process(delta: float) -> void:
 
 	var is_attacking: bool = combat.is_attacking()
 	var is_sprinting := (not is_attacking) and Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
-	var target_speed := sprint_speed if is_sprinting else walk_speed
+	var agi_move_mult: float = float(HunterSystem.get_derived_stats().get("move_mult", 1.0))
+	var target_speed := (sprint_speed if is_sprinting else walk_speed) * agi_move_mult
 
 	if not is_attacking:
 		if move_dir.length_squared() > 0.001:
@@ -345,7 +355,33 @@ func apply_atk_buff(multiplier: float, duration_sec: float) -> void:
 
 
 func get_atk_multiplier() -> float:
-	return _atk_buff_mult if _atk_buff_timer > 0.0 else 1.0
+	var buff := _atk_buff_mult if _atk_buff_timer > 0.0 else 1.0
+	var rpg_atk: float = float(HunterSystem.get_derived_stats().get("atk_mult", 1.0))
+	return buff * rpg_atk
+
+
+func _on_hunter_stats_changed(derived: Dictionary) -> void:
+	var new_max: float = float(derived.get("max_hp", 500.0))
+	var diff := new_max - max_hp
+	max_hp = new_max
+	if diff > 0.0:
+		current_hp = minf(max_hp, current_hp + diff)
+	else:
+		current_hp = minf(max_hp, current_hp)
+	hp_changed.emit(current_hp, max_hp)
+
+
+func _on_hunter_leveled_up(new_level: int, free_pts: int) -> void:
+	current_hp = max_hp
+	hp_changed.emit(current_hp, max_hp)
+	var scene_root := get_tree().current_scene
+	SlashVFX.spawn_shockwave_ring(scene_root, global_position, Color(1.0, 0.84, 0.28), 4.2, 0.40)
+	DamageNumbers.spawn_callout(
+		scene_root,
+		global_position + Vector3(0.0, 2.45, 0.0),
+		"★ LEVEL UP! LV.%d (+%d PTS — PRESS [P]) ★" % [new_level, free_pts],
+		Color(1.0, 0.88, 0.30, 1.0)
+	)
 
 
 func _on_perfect_dodge_triggered(packet: DamagePacket) -> void:
@@ -388,7 +424,8 @@ func _on_perfect_dodge_triggered(packet: DamagePacket) -> void:
 
 
 func _on_player_hit_landed(packet: DamagePacket) -> void:
-	var dmg := maxi(1, roundi(packet.amount))
+	var vit_dr: float = float(HunterSystem.get_derived_stats().get("dmg_reduction", 0.0))
+	var dmg := maxi(1, roundi(packet.amount * (1.0 - vit_dr)))
 	current_hp = maxf(0.0, current_hp - float(dmg))
 	_out_of_combat_regen_delay = 4.0
 

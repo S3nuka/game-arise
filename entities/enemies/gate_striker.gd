@@ -4,6 +4,8 @@ extends CharacterBody3D
 ## right as its blade swings (ideal for Extreme Evasion practice), and reacts to
 ## Shadow Step QTE staggers and Defense Down (+35% incoming damage).
 
+signal enemy_defeated(enemy_node: Node3D)
+
 enum AIState {
 	IDLE,
 	APPROACH,
@@ -21,6 +23,8 @@ enum AIState {
 @export var attack_range: float = 2.65
 @export var telegraph_duration: float = 0.78
 @export var strike_damage: float = 48.0
+@export var is_gate_spawn: bool = false
+@export var exp_reward: int = 45
 
 @onready var visual_pivot: Node3D = $VisualPivot
 @onready var body_mesh: MeshInstance3D = $VisualPivot/BodyMesh
@@ -341,7 +345,8 @@ func _blend_blade_to_rest(delta: float) -> void:
 
 
 func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
-	var mult := 1.35 if _defense_down_timer > 0.0 else 1.0
+	var destroyer_bonus: float = float(HunterSystem.get_derived_stats().get("broken_bonus", 0.0)) if _defense_down_timer > 0.0 else 0.0
+	var mult := (1.35 + destroyer_bonus) if _defense_down_timer > 0.0 else 1.0
 	var dmg_int := maxi(1, roundi(packet.amount * mult))
 	current_hp = maxf(0.0, current_hp - float(dmg_int))
 
@@ -393,6 +398,17 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 		_respawn_sentinel()
 
 
+func configure_for_gate(hp_mult: float, atk_mult: float, rank_tag: String, exp_val: int) -> void:
+	is_gate_spawn = true
+	display_name = "[%s] Gate Sentinel" % rank_tag
+	max_hp = roundf(1500.0 * hp_mult)
+	current_hp = max_hp
+	strike_damage = roundf(48.0 * atk_mult)
+	exp_reward = exp_val
+	_trail_ratio = 1.0
+	_update_hp_display()
+
+
 func can_be_extracted() -> bool:
 	return ai_state == AIState.EXTRACTABLE
 
@@ -421,12 +437,14 @@ func _respawn_sentinel() -> void:
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
 	ai_state = AIState.EXTRACTABLE
-	_extract_timer = 7.5
+	_extract_timer = 5.0 if is_gate_spawn else 7.5
 	current_hp = 0.0
 	if hurtbox != null:
 		hurtbox.is_invulnerable = true
 	if body_mesh != null:
 		body_mesh.material_override = _remnant_mat
+	HunterSystem.grant_exp(exp_reward)
+	enemy_defeated.emit(self)
 	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(0.62, 0.24, 1.0), 3.2, 0.35)
 	DamageNumbers.spawn_callout(
 		get_tree().current_scene,
@@ -438,6 +456,9 @@ func _respawn_sentinel() -> void:
 
 
 func _finish_respawn() -> void:
+	if is_gate_spawn:
+		queue_free()
+		return
 	if hurtbox != null:
 		hurtbox.is_invulnerable = false
 	if body_mesh != null:
