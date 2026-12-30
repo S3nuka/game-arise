@@ -1,7 +1,7 @@
 extends CharacterBody3D
-## Autonomous Allied AI Shadow Warrior (Milestone 5).
-## Uses collision_layer = 0 / collision_mask = 1 so summons stand on the arena floor
-## without ever body-blocking the Player during combat maneuvers.
+## Autonomous Allied AI 3D Shadow Warrior (Milestones 5–7).
+## Uses cel-shaded 3D .glb Shadow Warrior (or extracted Commander Knight!) rigs
+## with hand-socketed abyssal blades and glowing violet 3D ribbon weapon trails.
 
 enum State {
 	SPAWNING,
@@ -10,6 +10,10 @@ enum State {
 	STRIKE,
 	COOLDOWN,
 }
+
+const SHADOW_GLB := preload("res://assets/models/shadow_warrior.glb")
+const DAGGER_GLB := preload("res://assets/models/weapon_nightfang_dagger.glb")
+const GREATSWORD_GLB := preload("res://assets/models/weapon_titanbreaker_greatsword.glb")
 
 var unit_title: String = "Shade Vanguard"
 var attack_damage: float = 38.0
@@ -21,8 +25,7 @@ var visual_scale: float = 1.0
 var is_commander_tier: bool = false
 
 @onready var visual_pivot: Node3D = $VisualPivot
-@onready var blade_mesh: Node3D = $VisualPivot/ShadowBlade
-@onready var mantle_mesh: MeshInstance3D = $VisualPivot/CommanderMantle
+@onready var character_rig: CharacterRig3D = $VisualPivot/CharacterRig
 @onready var slash_origin: Node3D = $VisualPivot/SlashOrigin
 @onready var summon_hitbox: Hitbox = $VisualPivot/SummonHitbox
 @onready var name_label: Label3D = $NameLabel3D
@@ -33,8 +36,7 @@ var _state: State = State.SPAWNING
 var _state_timer: float = 0.25
 var _life_timer: float = 14.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) * 1.8
-var _blade_rest_pos: Vector3
-var _blade_rest_rot: Vector3
+var _blade_trail: WeaponTrail3D = null
 
 
 func configure(
@@ -54,31 +56,45 @@ func configure(
 	is_commander_tier = bool(data.get("is_commander", false))
 	lifetime = float(data.get("duration", 14.0))
 	_life_timer = lifetime
-
-	# Spread summons around the enemy so they flank instead of stacking in one spot
 	formation_angle = (TAU / maxf(float(total_slots), 1.0)) * float(slot_index) + 0.4
+
+	if is_node_ready():
+		_setup_shadow_rig()
 
 
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 1
-
-	_blade_rest_pos = blade_mesh.position
-	_blade_rest_rot = blade_mesh.rotation_degrees
-
-	visual_pivot.scale = Vector3.ONE * visual_scale
-	mantle_mesh.visible = is_commander_tier
-	name_label.position.y = 2.25 * visual_scale
-	name_label.text = "✦ %s" % unit_title
+	_setup_shadow_rig()
 
 	if aura_particles != null:
 		aura_particles.amount_ratio = clampf(GraphicsManager.particle_multiplier, 0.25, 1.0)
 
-	# Rise from shadow portal animation
-	visual_pivot.scale = Vector3(visual_scale * 0.3, 0.05, visual_scale * 0.3)
+	visual_pivot.scale = Vector3(0.3, 0.05, 0.3)
 	var tw := create_tween()
-	tw.tween_property(visual_pivot, "scale", Vector3.ONE * visual_scale, 0.24)\
+	tw.tween_property(visual_pivot, "scale", Vector3.ONE, 0.24)\
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _setup_shadow_rig() -> void:
+	if character_rig == null:
+		return
+	character_rig.setup_rig(SHADOW_GLB, Color(0.76, 0.36, 1.0), 0.016, visual_scale)
+	var w_glb := GREATSWORD_GLB if (is_commander_tier or visual_scale > 1.05) else DAGGER_GLB
+	var b_len := 1.48 if w_glb == GREATSWORD_GLB else 0.76
+	var mounted := character_rig.mount_weapon_glb(
+		"HandR",
+		w_glb,
+		b_len,
+		Color(0.78, 0.44, 1.0),
+		Color(0.32, 0.08, 0.68),
+		Vector3(-74.0, 0.0, 0.0)
+	)
+	if mounted.has("trail"):
+		_blade_trail = mounted["trail"] as WeaponTrail3D
+
+	name_label.position.y = 2.15 * visual_scale
+	name_label.text = "✦ %s" % unit_title
 
 
 func _physics_process(delta: float) -> void:
@@ -101,7 +117,6 @@ func _physics_process(delta: float) -> void:
 				_state = State.CHASE
 
 		State.CHASE:
-			_blend_blade(delta)
 			if target == null:
 				_follow_owner(delta)
 			else:
@@ -120,11 +135,15 @@ func _physics_process(delta: float) -> void:
 					velocity.x = move_toward(velocity.x, 0.0, 22.0 * delta)
 					velocity.z = move_toward(velocity.z, 0.0, 22.0 * delta)
 					_state = State.WINDUP
-					_state_timer = 0.16
+					_state_timer = 0.14
+					character_rig.play_action("slash_1" if randf() > 0.5 else "slash_2", 0.34, 0.05, 1.2)
+					if _blade_trail != null:
+						_blade_trail.emitting = true
 				else:
 					var dir := to_spot.normalized() if to_spot.length_squared() > 0.05 else to_enemy.normalized()
 					velocity.x = move_toward(velocity.x, dir.x * move_speed, 20.0 * delta)
 					velocity.z = move_toward(velocity.z, dir.z * move_speed, 20.0 * delta)
+					character_rig.play_locomotion("sprint", 1.1)
 
 		State.WINDUP:
 			_state_timer -= delta
@@ -134,8 +153,6 @@ func _physics_process(delta: float) -> void:
 				var to_enemy := target.global_position - global_position
 				to_enemy.y = 0.0
 				_face_direction(to_enemy, delta * 14.0)
-			blade_mesh.position = blade_mesh.position.lerp(Vector3(0.62, 1.32, 0.2), delta * 18.0)
-			blade_mesh.rotation_degrees = blade_mesh.rotation_degrees.lerp(Vector3(12.0, -64.0, -22.0), delta * 18.0)
 			if _state_timer <= 0.0:
 				_execute_summon_slash()
 
@@ -146,18 +163,18 @@ func _physics_process(delta: float) -> void:
 			fwd = fwd.normalized()
 			velocity.x = fwd.x * 3.5
 			velocity.z = fwd.z * 3.5
-			blade_mesh.position = blade_mesh.position.lerp(Vector3(-0.48, 0.88, -0.68), delta * 30.0)
-			blade_mesh.rotation_degrees = blade_mesh.rotation_degrees.lerp(Vector3(0.0, 72.0, -16.0), delta * 30.0)
 			if _state_timer <= 0.0:
 				summon_hitbox.deactivate()
+				if _blade_trail != null:
+					_blade_trail.emitting = false
 				_state = State.COOLDOWN
-				_state_timer = randf_range(0.62, 0.88)
+				_state_timer = randf_range(0.58, 0.84)
 
 		State.COOLDOWN:
 			_state_timer -= delta
 			velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
-			_blend_blade(delta)
+			character_rig.play_locomotion("idle", 1.0)
 			if _state_timer <= 0.0:
 				_state = State.CHASE
 
@@ -197,13 +214,11 @@ func _execute_summon_slash() -> void:
 
 
 func _acquire_target() -> Node3D:
-	# 1. Prioritize whoever the Hunter is currently locked onto (if alive/not extractable remnant)
 	if _owner_player != null and is_instance_valid(_owner_player):
 		var locked: Node3D = _owner_player.get("locked_target") as Node3D
 		if locked != null and is_instance_valid(locked) and not _is_remnant(locked):
 			return locked
 
-	# 2. Otherwise prioritize active combat enemies (Boss / Striker) within 22m
 	var best: Node3D = null
 	var best_score := INF
 	var ref_pos := _owner_player.global_position if (_owner_player != null and is_instance_valid(_owner_player)) else global_position
@@ -217,7 +232,6 @@ func _acquire_target() -> Node3D:
 		var d := ref_pos.distance_to(node.global_position)
 		if d > 22.0:
 			continue
-		# Prefer real CharacterBody3D enemies over static TargetDummy unless dummy is the only option
 		var dummy_penalty := 12.0 if (node is StaticBody3D) else 0.0
 		if d + dummy_penalty < best_score:
 			best_score = d + dummy_penalty
@@ -243,9 +257,11 @@ func _follow_owner(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, dir.x * move_speed * 0.85, 16.0 * delta)
 		velocity.z = move_toward(velocity.z, dir.z * move_speed * 0.85, 16.0 * delta)
 		_face_direction(dir, delta * 10.0)
+		character_rig.play_locomotion("run", 1.0)
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
+		character_rig.play_locomotion("idle", 1.0)
 
 
 func _face_direction(dir: Vector3, step: float) -> void:
@@ -254,14 +270,10 @@ func _face_direction(dir: Vector3, step: float) -> void:
 		visual_pivot.rotation.y = lerp_angle(visual_pivot.rotation.y, yaw, clampf(step, 0.0, 1.0))
 
 
-func _blend_blade(delta: float) -> void:
-	var r := clampf(delta * 12.0, 0.0, 1.0)
-	blade_mesh.position = blade_mesh.position.lerp(_blade_rest_pos, r)
-	blade_mesh.rotation_degrees = blade_mesh.rotation_degrees.lerp(_blade_rest_rot, r)
-
-
 func _despawn_into_shadows() -> void:
 	set_physics_process(false)
 	summon_hitbox.deactivate()
+	if _blade_trail != null:
+		_blade_trail.emitting = false
 	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(0.55, 0.22, 1.0), 1.8, 0.24)
 	queue_free()

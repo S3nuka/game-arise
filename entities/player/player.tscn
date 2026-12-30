@@ -1,56 +1,15 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://entities/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://entities/player/player_combat.gd" id="2_combat"]
 [ext_resource type="Script" path="res://systems/combat/hitbox.gd" id="3_hitbox"]
 [ext_resource type="Script" path="res://systems/combat/hurtbox.gd" id="4_hurtbox"]
 [ext_resource type="Script" path="res://entities/player/player_legion.gd" id="5_legion"]
+[ext_resource type="Script" path="res://entities/common/character_rig_3d.gd" id="6_rig"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.4
 height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_coat"]
-albedo_color = Color(0.08, 0.1, 0.16, 1)
-metallic = 0.3
-roughness = 0.45
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
-material = SubResource("StandardMaterial3D_coat")
-radius = 0.4
-height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eyes"]
-albedo_color = Color(0.28, 0.72, 1, 1)
-emission_enabled = true
-emission = Color(0.22, 0.62, 1, 1)
-emission_energy_multiplier = 2.6
-
-[sub_resource type="BoxMesh" id="BoxMesh_visor"]
-material = SubResource("StandardMaterial3D_eyes")
-size = Vector3(0.46, 0.12, 0.24)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dagger"]
-albedo_color = Color(0.55, 0.32, 1, 1)
-emission_enabled = true
-emission = Color(0.46, 0.24, 1, 1)
-emission_energy_multiplier = 2.4
-
-[sub_resource type="BoxMesh" id="BoxMesh_dagger"]
-material = SubResource("StandardMaterial3D_dagger")
-size = Vector3(0.07, 0.05, 0.78)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_greatsword"]
-albedo_color = Color(1, 0.76, 0.24, 1)
-metallic = 0.55
-roughness = 0.25
-emission_enabled = true
-emission = Color(1, 0.52, 0.12, 1)
-emission_energy_multiplier = 2.5
-
-[sub_resource type="BoxMesh" id="BoxMesh_greatsword"]
-material = SubResource("StandardMaterial3D_greatsword")
-size = Vector3(0.18, 0.07, 1.56)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(2.2, 1.6, 2.3)
@@ -58,6 +17,29 @@ size = Vector3(2.2, 1.6, 2.3)
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player_hurtbox"]
 radius = 0.62
 height = 2.0
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_aura"]
+emission_shape = 1
+emission_sphere_radius = 0.42
+direction = Vector3(0, 1, 0)
+spread = 22.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.4
+gravity = Vector3(0, 1.2, 0)
+scale_min = 0.45
+scale_max = 0.95
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aura_dot"]
+shading_mode = 0
+albedo_color = Color(0.38, 0.82, 1, 0.82)
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="QuadMesh_aura_dot"]
+material = SubResource("StandardMaterial3D_aura_dot")
+size = Vector2(0.07, 0.07)
 
 [node name="Player" type="CharacterBody3D"]
 script = ExtResource("1_player")
@@ -68,26 +50,16 @@ shape = SubResource("CapsuleShape3D_player")
 
 [node name="VisualRoot" type="Node3D" parent="."]
 
-[node name="BodyMesh" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_player")
+[node name="CharacterRig" type="Node3D" parent="VisualRoot"]
+script = ExtResource("6_rig")
 
-[node name="HunterVisor" type="MeshInstance3D" parent="VisualRoot/BodyMesh"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, -0.32)
-mesh = SubResource("BoxMesh_visor")
-
-[node name="RightDagger" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(0.984808, 0, -0.173648, 0, 1, 0, 0.173648, 0, 0.984808, 0.48, 0.94, -0.28)
-mesh = SubResource("BoxMesh_dagger")
-
-[node name="LeftDagger" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -0.48, 0.94, -0.28)
-mesh = SubResource("BoxMesh_dagger")
-
-[node name="Greatsword" type="MeshInstance3D" parent="VisualRoot"]
-transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 0.56, 1.04, -0.52)
-visible = false
-mesh = SubResource("BoxMesh_greatsword")
+[node name="AuraParticles" type="GPUParticles3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+cast_shadow = 0
+amount = 14
+lifetime = 0.8
+process_material = SubResource("ParticleProcessMaterial_aura")
+draw_pass_1 = SubResource("QuadMesh_aura_dot")
 
 [node name="SlashOrigin" type="Node3D" parent="VisualRoot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -0.22)

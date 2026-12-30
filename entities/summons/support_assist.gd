@@ -1,7 +1,10 @@
 class_name SupportAssistActor
 extends RefCounted
-## Spawns a brief 3D Off-Field Support Hunter appearance onto the battlefield,
-## executes their signature buff/heal or Break/Frostbite strike, and warps out.
+## Spawns a brief cel-shaded 3D Off-Field Support Hunter cameo onto the battlefield,
+## plays their signature cast/strike animation, and warps out cleanly.
+
+const HUNTER_GLB := preload("res://assets/models/hunter_hero.glb")
+const GREATSWORD_GLB := preload("res://assets/models/weapon_titanbreaker_greatsword.glb")
 
 
 static func spawn_hunter_cameo(
@@ -20,20 +23,11 @@ static func spawn_hunter_cameo(
 	if facing_dir.length_squared() > 0.001:
 		root.rotation.y = atan2(-facing_dir.x, -facing_dir.z)
 
-	var body := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.39
-	cap.height = 1.80
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = accent_color.darkened(0.45)
-	mat.emission_enabled = true
-	mat.emission = accent_color
-	mat.emission_energy_multiplier = 2.0
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cap.material = mat
-	body.mesh = cap
-	body.position = Vector3(0.0, 0.9, 0.0)
-	root.add_child(body)
+	var rig := CharacterRig3D.new()
+	root.add_child(rig)
+	rig.setup_rig(HUNTER_GLB, accent_color, 0.015, 1.02)
+	rig.mount_weapon_glb("HandR", GREATSWORD_GLB, 1.4, accent_color, accent_color.darkened(0.4))
+	rig.play_action("slam", 0.85, 0.03, 1.2)
 
 	var tag := Label3D.new()
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -52,6 +46,5 @@ static func spawn_hunter_cameo(
 	var tw := scene_root.create_tween()
 	tw.tween_property(root, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.65)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.22)
-	tw.parallel().tween_property(root, "scale", Vector3(0.2, 1.4, 0.2), 0.22)
+	tw.tween_property(root, "scale", Vector3(0.15, 1.45, 0.15), 0.22)
 	tw.tween_callback(root.queue_free)

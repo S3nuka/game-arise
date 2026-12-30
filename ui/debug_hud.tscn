@@ -123,7 +123,7 @@ theme_override_constants/separation = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.48, 0.72, 1, 1)
 theme_override_font_sizes/font_size = 13
-text = "PROJECT ARISE — MILESTONE 6 (RPG SYSTEM, ARTIFACTS & GATES)"
+text = "PROJECT ARISE — FULL 3D ACTION-RPG VERTICAL SLICE"
 
 [node name="StatusLabel" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2

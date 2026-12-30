@@ -35,7 +35,11 @@ signal qte_state_changed(available: bool, remaining_sec: float, total_sec: float
 @export var base_fov: float = 72.0
 @export var sprint_fov: float = 79.0
 
+const HUNTER_MODEL := preload("res://assets/models/hunter_hero.glb")
+
 @onready var visual_root: Node3D = $VisualRoot
+@onready var character_rig: CharacterRig3D = $VisualRoot/CharacterRig
+@onready var aura_particles: GPUParticles3D = $VisualRoot/AuraParticles
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
@@ -73,6 +77,13 @@ var _fov_punch: float = 0.0
 func _ready() -> void:
 	current_hp = max_hp
 	dash_charges = max_dash_charges
+	character_rig.setup_rig(HUNTER_MODEL, Color(0.35, 0.85, 1.0), 0.015, 1.0)
+	if aura_particles != null:
+		aura_particles.amount_ratio = clampf(GraphicsManager.particle_multiplier, 0.25, 1.0)
+	GraphicsManager.quality_changed.connect(func(_n: String, mult: float) -> void:
+		if aura_particles != null:
+			aura_particles.amount_ratio = clampf(mult, 0.25, 1.0)
+	)
 	spring_arm.add_excluded_object(get_rid())
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	camera_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
@@ -181,9 +192,11 @@ func _physics_process(delta: float) -> void:
 		if move_dir.length_squared() > 0.001:
 			velocity.x = move_toward(velocity.x, move_dir.x * target_speed, acceleration * delta * 5.0)
 			velocity.z = move_toward(velocity.z, move_dir.z * target_speed, acceleration * delta * 5.0)
+			character_rig.play_locomotion("sprint" if is_sprinting else "run", agi_move_mult)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, friction * delta * 5.0)
 			velocity.z = move_toward(velocity.z, 0.0, friction * delta * 5.0)
+			character_rig.play_locomotion("idle", 1.0)
 
 		_update_character_facing(move_dir, is_sprinting, delta)
 
@@ -236,6 +249,7 @@ func try_dash(forced_direction: Vector3 = Vector3.ZERO) -> bool:
 			_dash_dir = back_dir.normalized() if back_dir.length_squared() > 0.001 else Vector3.BACK
 
 	SlashVFX.spawn_dash_afterimage(get_tree().current_scene, visual_root.global_transform)
+	character_rig.play_action("dash", dash_duration, 0.04, 1.1)
 	dash_changed.emit(dash_charges, max_dash_charges, _dash_recharge_timer / dash_recharge_time)
 	return true
 

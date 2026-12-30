@@ -1,9 +1,7 @@
 extends CharacterBody3D
-## Milestone 4 Elite Raid Boss: Crimson Commander Valen.
-## Features:
-## - Super Armor & 25% damage mitigation while Golden Break Gauge is intact
-## - Break Shatter state (6.0s full stun + +60% bonus incoming damage!)
-## - Alternating Cone Cleave & 360° Radial Crimson Nova AoE telegraphs
+## Milestones 4–7 Elite Raid Boss: Crimson Commander Valen.
+## Uses the cel-shaded 3D Dread-Knight .glb rig + hand-socketed Royal Greatsword
+## with 3D ribbon weapon trails, Super Armor Break Gauge, and 360° AoE Nova Slams.
 
 signal boss_hud_updated(data: Dictionary)
 signal enemy_defeated(enemy_node: Node3D)
@@ -20,6 +18,9 @@ enum AIState {
 	EXTRACTABLE,
 }
 
+const BOSS_GLB := preload("res://assets/models/crimson_commander.glb")
+const GREATSWORD_GLB := preload("res://assets/models/weapon_titanbreaker_greatsword.glb")
+
 @export var display_name: String = "Crimson Commander Valen [ELITE BOSS]"
 @export var max_hp: float = 4500.0
 @export var max_break: float = 300.0
@@ -33,8 +34,7 @@ enum AIState {
 @export var exp_reward: int = 140
 
 @onready var visual_pivot: Node3D = $VisualPivot
-@onready var body_mesh: MeshInstance3D = $VisualPivot/BodyMesh
-@onready var royal_blade: Node3D = $VisualPivot/RoyalGreatsword
+@onready var character_rig: CharacterRig3D = $VisualPivot/CharacterRig
 @onready var slash_origin: Node3D = $VisualPivot/SlashOrigin
 @onready var telegraph_mesh: MeshInstance3D = $VisualPivot/TelegraphZone
 @onready var cone_hitbox: Hitbox = $VisualPivot/ConeHitbox
@@ -58,7 +58,6 @@ var _attack_cooldown: float = 0.9
 var _defense_down_timer: float = 0.0
 var _frost_timer: float = 0.0
 var _extract_timer: float = 0.0
-var _remnant_mat: StandardMaterial3D
 var _pattern_index: int = 0
 var _is_engaged: bool = false
 var _is_targeted: bool = false
@@ -68,9 +67,9 @@ var _jolt_offset: Vector3 = Vector3.ZERO
 var _pulse_time: float = 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8) * 1.8
 
-var _blade_rest_pos: Vector3
-var _blade_rest_rot: Vector3
+var _blade_trail: WeaponTrail3D = null
 var _flash_mat: StandardMaterial3D
+var _remnant_mat: StandardMaterial3D
 var _hp_shader_mat: ShaderMaterial
 var _telegraph_mat: ShaderMaterial
 var _flash_id: int = 0
@@ -86,18 +85,27 @@ func _ready() -> void:
 	add_to_group("extractable_enemies")
 	set_targeted(false)
 
+	character_rig.setup_rig(BOSS_GLB, Color(1.0, 0.35, 0.22), 0.017, 1.35)
+	var mounted := character_rig.mount_weapon_glb(
+		"HandR",
+		GREATSWORD_GLB,
+		1.58,
+		Color(1.0, 0.38, 0.22),
+		Color(0.85, 0.08, 0.20),
+		Vector3(-76.0, 0.0, 0.0)
+	)
+	if mounted.has("trail"):
+		_blade_trail = mounted["trail"] as WeaponTrail3D
+
+	_flash_mat = StandardMaterial3D.new()
+	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_mat.albedo_color = Color(1.0, 0.94, 0.85, 1.0)
+
 	_remnant_mat = StandardMaterial3D.new()
 	_remnant_mat.albedo_color = Color(0.05, 0.02, 0.11, 1.0)
 	_remnant_mat.emission_enabled = true
 	_remnant_mat.emission = Color(0.62, 0.22, 1.0, 1.0)
 	_remnant_mat.emission_energy_multiplier = 2.8
-
-	_blade_rest_pos = royal_blade.position
-	_blade_rest_rot = royal_blade.rotation_degrees
-
-	_flash_mat = StandardMaterial3D.new()
-	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flash_mat.albedo_color = Color(1.0, 0.94, 0.85, 1.0)
 
 	if hp_bar_mesh != null and hp_bar_mesh.mesh != null:
 		_hp_shader_mat = hp_bar_mesh.mesh.surface_get_material(0) as ShaderMaterial
@@ -165,13 +173,13 @@ func _physics_process(delta: float) -> void:
 		_extract_timer -= delta
 		velocity.x = 0.0
 		velocity.z = 0.0
-		body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, 28.0, delta * 8.0)
 		move_and_slide()
 		if _extract_timer <= 0.0:
 			_finish_boss_respawn()
 		return
 
-	var ai_delta := delta * (0.55 if _frost_timer > 0.0 else 1.0)
+	var speed_mult := 0.55 if _frost_timer > 0.0 else 1.0
+	var ai_delta := delta * speed_mult
 
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().current_scene.get_node_or_null("Player") as Node3D
@@ -183,13 +191,12 @@ func _physics_process(delta: float) -> void:
 		AIState.IDLE:
 			velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 14.0 * delta)
-			_blend_to_rest(delta)
+			character_rig.play_locomotion("idle", speed_mult)
 			if _player != null and global_position.distance_to(_player.global_position) <= aggro_range:
 				_set_engaged(true)
 				ai_state = AIState.APPROACH
 
 		AIState.APPROACH:
-			_blend_to_rest(delta)
 			if _player == null:
 				ai_state = AIState.IDLE
 			else:
@@ -204,11 +211,13 @@ func _physics_process(delta: float) -> void:
 					_rotate_towards(to_p, delta * 7.0)
 					if dist > attack_range:
 						var dir := to_p.normalized()
-						velocity.x = move_toward(velocity.x, dir.x * move_speed, 14.0 * delta)
-						velocity.z = move_toward(velocity.z, dir.z * move_speed, 14.0 * delta)
+						velocity.x = move_toward(velocity.x, dir.x * move_speed * speed_mult, 14.0 * delta)
+						velocity.z = move_toward(velocity.z, dir.z * move_speed * speed_mult, 14.0 * delta)
+						character_rig.play_locomotion("run", speed_mult)
 					else:
 						velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
 						velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
+						character_rig.play_locomotion("idle", speed_mult)
 						if _attack_cooldown <= 0.0:
 							_choose_next_attack()
 
@@ -223,8 +232,6 @@ func _physics_process(delta: float) -> void:
 				_rotate_towards(to_p, delta * 6.0)
 			if _telegraph_mat != null:
 				_telegraph_mat.set_shader_parameter("fill_progress", prog)
-			royal_blade.position = royal_blade.position.lerp(Vector3(0.95, 1.62, 0.30), delta * 10.0)
-			royal_blade.rotation_degrees = royal_blade.rotation_degrees.lerp(Vector3(20.0, -72.0, -26.0), delta * 10.0)
 			if _state_timer >= 0.80:
 				_execute_cleave()
 
@@ -233,8 +240,6 @@ func _physics_process(delta: float) -> void:
 			var fwd := get_facing_forward()
 			velocity.x = fwd.x * 5.2
 			velocity.z = fwd.z * 5.2
-			royal_blade.position = royal_blade.position.lerp(Vector3(-0.72, 1.05, -0.88), delta * 30.0)
-			royal_blade.rotation_degrees = royal_blade.rotation_degrees.lerp(Vector3(0.0, 82.0, -14.0), delta * 30.0)
 			if _state_timer <= 0.0:
 				_begin_recovery(1.0)
 
@@ -245,9 +250,6 @@ func _physics_process(delta: float) -> void:
 			var prog := clampf(_state_timer / 1.15, 0.0, 1.0)
 			if _telegraph_mat != null:
 				_telegraph_mat.set_shader_parameter("fill_progress", prog)
-			# Raise greatsword straight overhead for Nova Slam
-			royal_blade.position = royal_blade.position.lerp(Vector3(0.0, 2.35, -0.25), delta * 8.0)
-			royal_blade.rotation_degrees = royal_blade.rotation_degrees.lerp(Vector3(78.0, 0.0, 0.0), delta * 8.0)
 			if _state_timer >= 1.15:
 				_execute_nova_slam()
 
@@ -255,16 +257,14 @@ func _physics_process(delta: float) -> void:
 			_state_timer -= delta
 			velocity.x = 0.0
 			velocity.z = 0.0
-			royal_blade.position = royal_blade.position.lerp(Vector3(0.0, 0.55, -0.85), delta * 32.0)
-			royal_blade.rotation_degrees = royal_blade.rotation_degrees.lerp(Vector3(-30.0, 0.0, 0.0), delta * 32.0)
 			if _state_timer <= 0.0:
 				_begin_recovery(1.35)
 
 		AIState.RECOVERY:
-			_state_timer -= delta
+			_state_timer -= ai_delta
 			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-			_blend_to_rest(delta * 0.7)
+			character_rig.play_locomotion("idle", speed_mult)
 			if _state_timer <= 0.0:
 				ai_state = AIState.APPROACH
 
@@ -272,9 +272,6 @@ func _physics_process(delta: float) -> void:
 			_broken_timer -= delta
 			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
-			# Kneeling / staggered posture during Break vulnerability window
-			body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, 22.0, delta * 10.0)
-			royal_blade.position = royal_blade.position.lerp(Vector3(0.55, 0.65, -0.35), delta * 10.0)
 			if _broken_timer <= 0.0:
 				_recover_from_break()
 
@@ -301,6 +298,44 @@ func set_targeted(targeted: bool) -> void:
 		_set_engaged(true)
 
 
+func configure_for_gate(hp_mult: float, atk_mult: float, rank_tag: String, exp_val: int) -> void:
+	is_gate_spawn = true
+	display_name = "[%s BOSS] Commander Valen" % rank_tag
+	max_hp = roundf(4500.0 * hp_mult)
+	current_hp = max_hp
+	max_break = roundf(300.0 * sqrt(hp_mult))
+	current_break = max_break
+	cleave_damage = roundf(56.0 * atk_mult)
+	nova_damage = roundf(84.0 * atk_mult)
+	exp_reward = exp_val
+	_trail_ratio = 1.0
+	_update_overhead_labels()
+	_emit_boss_hud()
+
+
+func can_be_extracted() -> bool:
+	return ai_state == AIState.EXTRACTABLE
+
+
+func get_extraction_profile() -> Dictionary:
+	return {
+		"id": "shade_commander_valen",
+		"title": "Shade Commander Valen",
+		"damage": 86.0,
+		"break_damage": 35.0,
+		"scale": 1.32,
+		"is_commander": true,
+	}
+
+
+func force_enter_extractable() -> void:
+	_respawn_boss()
+
+
+func consume_extraction() -> void:
+	_finish_boss_respawn()
+
+
 func force_start_nova_telegraph() -> void:
 	_set_engaged(true)
 	_begin_nova_telegraph()
@@ -319,6 +354,7 @@ func _begin_cleave_telegraph() -> void:
 	_state_timer = 0.0
 	cone_hitbox.deactivate()
 	nova_hitbox.deactivate()
+	character_rig.play_action("slash_1", 0.35, 0.10, 0.22)
 	if telegraph_mesh != null:
 		telegraph_mesh.scale = Vector3.ONE
 		telegraph_mesh.visible = true
@@ -332,6 +368,9 @@ func _execute_cleave() -> void:
 	_state_timer = 0.16
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
+	character_rig.play_action("slash_1", 0.34, 0.03, 1.35)
+	if _blade_trail != null:
+		_blade_trail.emitting = true
 
 	var pkt := DamagePacket.new()
 	pkt.attacker = self
@@ -357,11 +396,11 @@ func _begin_nova_telegraph() -> void:
 	_state_timer = 0.0
 	cone_hitbox.deactivate()
 	nova_hitbox.deactivate()
+	character_rig.play_action("slam", 0.40, 0.10, 0.20)
 	if telegraph_mesh != null:
 		telegraph_mesh.scale = Vector3(1.48, 1.0, 1.48)
 		telegraph_mesh.visible = true
 	if _telegraph_mat != null:
-		# cone_half_angle > PI turns the shader into a seamless 360-degree radial circle!
 		_telegraph_mat.set_shader_parameter("cone_half_angle", 3.5)
 		_telegraph_mat.set_shader_parameter("fill_progress", 0.0)
 
@@ -378,6 +417,9 @@ func _execute_nova_slam() -> void:
 	_state_timer = 0.18
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
+	character_rig.play_action("slam", 0.42, 0.03, 1.35)
+	if _blade_trail != null:
+		_blade_trail.emitting = true
 
 	var dir_to_player := Vector3.BACK
 	if _player != null:
@@ -401,6 +443,8 @@ func _execute_nova_slam() -> void:
 func _begin_recovery(dur: float) -> void:
 	cone_hitbox.deactivate()
 	nova_hitbox.deactivate()
+	if _blade_trail != null:
+		_blade_trail.emitting = false
 	ai_state = AIState.RECOVERY
 	_state_timer = dur
 	_attack_cooldown = 1.25
@@ -413,9 +457,12 @@ func _trigger_break_shatter() -> void:
 
 	cone_hitbox.deactivate()
 	nova_hitbox.deactivate()
+	if _blade_trail != null:
+		_blade_trail.emitting = false
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
 	ai_state = AIState.BROKEN
+	character_rig.play_action("stagger", broken_duration, 0.06, 1.0)
 
 	var scene_root := get_tree().current_scene
 	CombatJuice.trigger_hit_stop(0.11, 0.03)
@@ -435,7 +482,7 @@ func _trigger_break_shatter() -> void:
 func _recover_from_break() -> void:
 	is_broken = false
 	current_break = max_break
-	body_mesh.rotation_degrees.x = 0.0
+	character_rig.clear_action_lock()
 	_attack_cooldown = 0.9
 	ai_state = AIState.APPROACH
 	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(1.0, 0.65, 0.25), 3.4, 0.28)
@@ -465,7 +512,6 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 			Color(0.45, 0.94, 1.0, 1.0)
 		)
 
-	# Break Gauge logic: Super Armor & 25% mitigation while unbroken, +60% vulnerability when BROKEN!
 	var destroyer_bonus: float = float(HunterSystem.get_derived_stats().get("broken_bonus", 0.0)) if (is_broken or _defense_down_timer > 0.0) else 0.0
 	var armor_mult := (1.60 + destroyer_bonus) if is_broken else 0.75
 	var def_down_mult := (1.35 + (destroyer_bonus if not is_broken else 0.0)) if _defense_down_timer > 0.0 else 1.0
@@ -502,47 +548,11 @@ func _on_hurtbox_hit_landed(packet: DamagePacket) -> void:
 		_respawn_boss()
 
 
-func configure_for_gate(hp_mult: float, atk_mult: float, rank_tag: String, exp_val: int) -> void:
-	is_gate_spawn = true
-	display_name = "[%s BOSS] Commander Valen" % rank_tag
-	max_hp = roundf(4500.0 * hp_mult)
-	current_hp = max_hp
-	max_break = roundf(300.0 * sqrt(hp_mult))
-	current_break = max_break
-	cleave_damage = roundf(56.0 * atk_mult)
-	nova_damage = roundf(84.0 * atk_mult)
-	exp_reward = exp_val
-	_trail_ratio = 1.0
-	_update_overhead_labels()
-	_emit_boss_hud()
-
-
-func can_be_extracted() -> bool:
-	return ai_state == AIState.EXTRACTABLE
-
-
-func get_extraction_profile() -> Dictionary:
-	return {
-		"id": "shade_commander_valen",
-		"title": "Shade Commander Valen",
-		"damage": 86.0,
-		"break_damage": 35.0,
-		"scale": 1.38,
-		"is_commander": true,
-	}
-
-
-func force_enter_extractable() -> void:
-	_respawn_boss()
-
-
-func consume_extraction() -> void:
-	_finish_boss_respawn()
-
-
 func _respawn_boss() -> void:
 	cone_hitbox.deactivate()
 	nova_hitbox.deactivate()
+	if _blade_trail != null:
+		_blade_trail.emitting = false
 	if telegraph_mesh != null:
 		telegraph_mesh.visible = false
 	ai_state = AIState.EXTRACTABLE
@@ -551,10 +561,12 @@ func _respawn_boss() -> void:
 	is_broken = false
 	if hurtbox != null:
 		hurtbox.is_invulnerable = true
-	if body_mesh != null:
-		body_mesh.material_override = _remnant_mat
+	character_rig.play_action("stagger", 8.0, 0.06, 1.0)
+	character_rig.set_material_override_all(_remnant_mat)
+
 	HunterSystem.grant_exp(exp_reward)
 	enemy_defeated.emit(self)
+
 	SlashVFX.spawn_shockwave_ring(get_tree().current_scene, global_position, Color(0.66, 0.24, 1.0), 4.8, 0.44)
 	DamageNumbers.spawn_callout(
 		get_tree().current_scene,
@@ -573,9 +585,8 @@ func _finish_boss_respawn() -> void:
 		return
 	if hurtbox != null:
 		hurtbox.is_invulnerable = false
-	if body_mesh != null:
-		body_mesh.material_override = null
-		body_mesh.rotation_degrees.x = 0.0
+	character_rig.set_material_override_all(null)
+	character_rig.clear_action_lock()
 	current_hp = max_hp
 	current_break = max_break
 	is_broken = false
@@ -615,22 +626,15 @@ func _rotate_towards(dir: Vector3, step: float) -> void:
 		visual_pivot.rotation.y = lerp_angle(visual_pivot.rotation.y, yaw, clampf(step, 0.0, 1.0))
 
 
-func _blend_to_rest(delta: float) -> void:
-	var rate := clampf(delta * 10.0, 0.0, 1.0)
-	royal_blade.position = royal_blade.position.lerp(_blade_rest_pos, rate)
-	royal_blade.rotation_degrees = royal_blade.rotation_degrees.lerp(_blade_rest_rot, rate)
-	body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, 0.0, rate)
-
-
 func _trigger_hit_flash() -> void:
-	if body_mesh == null or ai_state == AIState.EXTRACTABLE:
+	if ai_state == AIState.EXTRACTABLE:
 		return
 	_flash_id += 1
 	var my_id := _flash_id
-	body_mesh.material_override = _flash_mat
+	character_rig.set_material_override_all(_flash_mat)
 	await get_tree().create_timer(0.065, true, false, true).timeout
-	if my_id == _flash_id and is_instance_valid(body_mesh):
-		body_mesh.material_override = null
+	if my_id == _flash_id and is_instance_valid(character_rig) and ai_state != AIState.EXTRACTABLE:
+		character_rig.set_material_override_all(null)
 
 
 func _update_overhead_labels() -> void:

@@ -1,22 +1,13 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://entities/enemies/target_dummy.gd" id="1_dummy"]
 [ext_resource type="Script" path="res://systems/combat/hurtbox.gd" id="2_hurtbox"]
 [ext_resource type="Shader" path="res://vfx/enemy_hp_bar.gdshader" id="3_hp_shader"]
+[ext_resource type="Script" path="res://entities/common/character_rig_3d.gd" id="4_rig"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.55
-height = 2.2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
-albedo_color = Color(0.16, 0.14, 0.22, 1)
-metallic = 0.45
-roughness = 0.35
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-material = SubResource("StandardMaterial3D_armor")
-radius = 0.55
-height = 2.2
+height = 2.15
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_core"]
 albedo_color = Color(1, 0.25, 0.35, 1)
@@ -24,18 +15,14 @@ emission_enabled = true
 emission = Color(1, 0.18, 0.32, 1)
 emission_energy_multiplier = 2.4
 
-[sub_resource type="BoxMesh" id="BoxMesh_visor"]
-material = SubResource("StandardMaterial3D_core")
-size = Vector3(0.65, 0.18, 0.35)
-
 [sub_resource type="TorusMesh" id="TorusMesh_ring"]
 material = SubResource("StandardMaterial3D_core")
 inner_radius = 0.85
 outer_radius = 0.96
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurtbox"]
-radius = 0.72
-height = 2.4
+radius = 0.74
+height = 2.35
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_hpbar"]
 render_priority = 5
@@ -49,18 +36,13 @@ size = Vector2(1.55, 0.14)
 script = ExtResource("1_dummy")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 0)
 shape = SubResource("CapsuleShape3D_body")
 
 [node name="VisualPivot" type="Node3D" parent="."]
 
-[node name="BodyMesh" type="MeshInstance3D" parent="VisualPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
-mesh = SubResource("CapsuleMesh_body")
-
-[node name="GlowingVisor" type="MeshInstance3D" parent="VisualPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0.42)
-mesh = SubResource("BoxMesh_visor")
+[node name="CharacterRig" type="Node3D" parent="VisualPivot"]
+script = ExtResource("4_rig")
 
 [node name="LockPoint" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
@@ -79,12 +61,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
 shape = SubResource("CapsuleShape3D_hurtbox")
 
 [node name="HPBar3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.55, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 cast_shadow = 0
 mesh = SubResource("QuadMesh_hpbar")
 
 [node name="HPLabel3D" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
 pixel_size = 0.0042
 billboard = 1
 no_depth_test = true

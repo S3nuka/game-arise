@@ -1,7 +1,7 @@
 extends Node
-## Milestones 2–4: Data-Driven Dual-Weapon Combat & Active Skill Controller.
-## Supports equipping 2 WeaponData resources, swapping mid-combo [F / Scroll],
-## independent Weapon Skills [E], and the Death's Dance Heavy Break Skill [R].
+## Milestones 2–7: Data-Driven Dual-Weapon Combat, Active Skills & 3D Rig Animator.
+## Mounts sculpted 3D .glb weapons + live 3D Mesh-Ribbon WeaponTrail3D instances
+## directly onto the Hunter's animated right & left hand sockets.
 
 signal loadout_updated(info: Dictionary)
 
@@ -13,6 +13,9 @@ enum State {
 	SKILL_CAST,
 }
 
+const DAGGER_GLB := preload("res://assets/models/weapon_nightfang_dagger.glb")
+const GREATSWORD_GLB := preload("res://assets/models/weapon_titanbreaker_greatsword.glb")
+
 const ACTIVE_BREAK_SKILL_NAME := "Death's Dance (Break)"
 const ACTIVE_BREAK_SKILL_CD := 7.0
 const ACTIVE_BREAK_SKILL_DMG := 168.0
@@ -21,11 +24,7 @@ const ACTIVE_BREAK_SKILL_BREAK := 115.0
 @export var equipped_weapons: Array[WeaponData] = []
 
 @onready var player: CharacterBody3D = get_parent()
-@onready var visual_root: Node3D = player.get_node("VisualRoot")
-@onready var body_mesh: Node3D = player.get_node("VisualRoot/BodyMesh")
-@onready var right_dagger: Node3D = player.get_node("VisualRoot/RightDagger")
-@onready var left_dagger: Node3D = player.get_node("VisualRoot/LeftDagger")
-@onready var greatsword: Node3D = player.get_node("VisualRoot/Greatsword")
+@onready var character_rig: CharacterRig3D = player.get_node("VisualRoot/CharacterRig")
 @onready var slash_origin: Node3D = player.get_node("VisualRoot/SlashOrigin")
 @onready var weapon_hitbox: Hitbox = player.get_node("VisualRoot/WeaponHitbox")
 
@@ -43,12 +42,11 @@ var _attack_buffered: bool = false
 var _attack_dir: Vector3 = Vector3.FORWARD
 var _skill_action_id: int = 0
 
-var _r_rest_pos: Vector3
-var _r_rest_rot: Vector3
-var _l_rest_pos: Vector3
-var _l_rest_rot: Vector3
-var _gs_rest_pos: Vector3
-var _gs_rest_rot: Vector3
+var _dagger_r_mount: Node3D = null
+var _dagger_l_mount: Node3D = null
+var _greatsword_mount: Node3D = null
+var _dagger_trails: Array[WeaponTrail3D] = []
+var _greatsword_trail: WeaponTrail3D = null
 
 
 func _ready() -> void:
@@ -58,15 +56,48 @@ func _ready() -> void:
 			preload("res://systems/weapons/titanbreaker_greatsword.tres"),
 		]
 
-	_r_rest_pos = right_dagger.position
-	_r_rest_rot = right_dagger.rotation_degrees
-	_l_rest_pos = left_dagger.position
-	_l_rest_rot = left_dagger.rotation_degrees
-	_gs_rest_pos = greatsword.position
-	_gs_rest_rot = greatsword.rotation_degrees
+	# Defer hand-socket mounting by 1 call so Player._ready() builds CharacterRig first
+	call_deferred("_mount_hand_weapons")
+	_emit_loadout_state()
+
+
+func _mount_hand_weapons() -> void:
+	var dr := character_rig.mount_weapon_glb(
+		"HandR",
+		DAGGER_GLB,
+		0.76,
+		Color(0.42, 0.90, 1.0),
+		Color(0.50, 0.20, 1.0),
+		Vector3(-72.0, 0.0, 0.0)
+	)
+	var dl := character_rig.mount_weapon_glb(
+		"HandL",
+		DAGGER_GLB,
+		0.76,
+		Color(0.55, 0.85, 1.0),
+		Color(0.62, 0.20, 1.0),
+		Vector3(-72.0, 0.0, 0.0)
+	)
+	var gs := character_rig.mount_weapon_glb(
+		"HandR",
+		GREATSWORD_GLB,
+		1.58,
+		Color(1.0, 0.82, 0.28),
+		Color(0.96, 0.30, 0.12),
+		Vector3(-78.0, 0.0, 0.0)
+	)
+
+	if dr.has("holder"):
+		_dagger_r_mount = dr["holder"] as Node3D
+		_dagger_trails.append(dr["trail"] as WeaponTrail3D)
+	if dl.has("holder"):
+		_dagger_l_mount = dl["holder"] as Node3D
+		_dagger_trails.append(dl["trail"] as WeaponTrail3D)
+	if gs.has("holder"):
+		_greatsword_mount = gs["holder"] as Node3D
+		_greatsword_trail = gs["trail"] as WeaponTrail3D
 
 	_apply_weapon_visuals()
-	_emit_loadout_state()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -117,6 +148,8 @@ func is_attacking() -> bool:
 func cancel_attack() -> void:
 	_skill_action_id += 1
 	weapon_hitbox.deactivate()
+	_set_trails_emitting(false)
+	character_rig.clear_action_lock()
 	state = State.IDLE
 	_attack_buffered = false
 
@@ -202,6 +235,8 @@ func execute_shadow_step_strike(target_enemy: Node3D) -> void:
 		_attack_dir = player.acquire_combat_facing_direction()
 
 	player.snap_visual_towards(_attack_dir)
+	character_rig.play_action("slash_3", 0.34, 0.04, 1.15)
+	_set_trails_emitting(true)
 
 	var derived := HunterSystem.get_derived_stats()
 	var atk_mult: float = float(player.call("get_atk_multiplier"))
@@ -246,13 +281,13 @@ func execute_shadow_step_strike(target_enemy: Node3D) -> void:
 
 func _physics_process(delta: float) -> void:
 	if state == State.IDLE:
-		_blend_to_rest_pose(delta)
 		return
 
 	if state == State.SKILL_CAST:
 		_state_timer -= delta
 		if _state_timer <= 0.0:
 			weapon_hitbox.deactivate()
+			_set_trails_emitting(false)
 			state = State.IDLE
 		return
 
@@ -264,20 +299,16 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.WINDUP:
 			_apply_forward_lunge(step_spd * 0.55)
-			_animate_windup_pose(delta)
 			if _state_timer <= 0.0:
 				_begin_active_swing()
 
 		State.ACTIVE:
 			_apply_forward_lunge(step_spd)
-			_animate_active_pose(delta)
 			if _state_timer <= 0.0:
 				_begin_recovery()
 
 		State.RECOVERY:
 			player.damp_combat_velocity(delta)
-			_blend_to_rest_pose(delta * 0.85)
-
 			var chain_window: float = w.combo_recoveries[combo_index] * 0.28
 			if _attack_buffered and combo_index < 2 and _state_elapsed >= chain_window:
 				_attack_buffered = false
@@ -298,6 +329,12 @@ func _begin_windup() -> void:
 
 	_attack_dir = player.acquire_combat_facing_direction()
 	player.snap_visual_towards(_attack_dir)
+
+	var anim_names := ["slash_1", "slash_2", "slash_3"]
+	var spd := 0.85 if w.style == WeaponData.Style.GREATSWORD else 1.15
+	var total_dur := w.combo_windups[combo_index] + w.combo_actives[combo_index] + w.combo_recoveries[combo_index] * 0.6
+	character_rig.play_action(anim_names[combo_index], total_dur, 0.05, spd)
+	_set_trails_emitting(true)
 
 
 func _begin_active_swing() -> void:
@@ -339,10 +376,12 @@ func _begin_recovery() -> void:
 	_state_timer = w.combo_recoveries[combo_index]
 	_state_elapsed = 0.0
 	weapon_hitbox.deactivate()
+	_set_trails_emitting(false)
 
 
 func _reset_to_idle() -> void:
 	weapon_hitbox.deactivate()
+	_set_trails_emitting(false)
 	state = State.IDLE
 	combo_index = 0
 	_attack_buffered = false
@@ -357,6 +396,7 @@ func _cast_phantom_flurry(w: WeaponData) -> void:
 
 	_attack_dir = player.acquire_combat_facing_direction()
 	player.snap_visual_towards(_attack_dir)
+	_set_trails_emitting(true)
 
 	DamageNumbers.spawn_callout(
 		get_tree().current_scene,
@@ -365,12 +405,13 @@ func _cast_phantom_flurry(w: WeaponData) -> void:
 		w.edge_color
 	)
 
-	# 3 rapid multi-hit dagger waves
 	var tilts: Array[float] = [-24.0, 24.0, 0.0]
 	var dirs: Array[float] = [1.0, -1.0, 1.0]
+	var anims: Array[String] = ["slash_1", "slash_2", "slash_3"]
 	for hit_idx in range(3):
 		if my_id != _skill_action_id:
 			return
+		character_rig.play_action(anims[hit_idx], 0.16, 0.03, 1.8)
 		_apply_forward_lunge(11.5)
 		var derived := HunterSystem.get_derived_stats()
 		var is_last := (hit_idx == 2)
@@ -405,6 +446,8 @@ func _cast_phantom_flurry(w: WeaponData) -> void:
 		weapon_hitbox.deactivate()
 		player.damp_combat_velocity(0.08)
 
+	_set_trails_emitting(false)
+
 
 func _cast_earthshatter_slam(w: WeaponData) -> void:
 	cancel_attack()
@@ -415,6 +458,8 @@ func _cast_earthshatter_slam(w: WeaponData) -> void:
 
 	_attack_dir = player.acquire_combat_facing_direction()
 	player.snap_visual_towards(_attack_dir)
+	character_rig.play_action("slam", 0.52, 0.05, 1.05)
+	_set_trails_emitting(true)
 
 	var scene_root := get_tree().current_scene
 	DamageNumbers.spawn_callout(
@@ -424,18 +469,12 @@ func _cast_earthshatter_slam(w: WeaponData) -> void:
 		w.edge_color
 	)
 
-	# Heavy overhead coil
-	greatsword.position = Vector3(0.35, 1.72, 0.15)
-	greatsword.rotation_degrees = Vector3(55.0, -15.0, -10.0)
 	_apply_forward_lunge(9.5)
-
-	await get_tree().create_timer(0.14).timeout
+	await get_tree().create_timer(0.16).timeout
 	if my_id != _skill_action_id:
 		return
 
 	player.set_combat_step_velocity(Vector3.ZERO)
-	greatsword.position = Vector3(0.15, 0.55, -0.92)
-	greatsword.rotation_degrees = Vector3(-35.0, 12.0, 0.0)
 
 	var derived := HunterSystem.get_derived_stats()
 	var atk_mult: float = float(player.call("get_atk_multiplier"))
@@ -477,6 +516,7 @@ func _cast_earthshatter_slam(w: WeaponData) -> void:
 	await get_tree().create_timer(0.16).timeout
 	if my_id == _skill_action_id:
 		weapon_hitbox.deactivate()
+		_set_trails_emitting(false)
 
 
 func _cast_deaths_dance_break() -> void:
@@ -488,6 +528,8 @@ func _cast_deaths_dance_break() -> void:
 
 	_attack_dir = player.acquire_combat_facing_direction()
 	player.snap_visual_towards(_attack_dir)
+	character_rig.play_action("slash_3", 0.42, 0.04, 1.15)
+	_set_trails_emitting(true)
 	_apply_forward_lunge(12.0)
 
 	var scene_root := get_tree().current_scene
@@ -545,13 +587,37 @@ func _cast_deaths_dance_break() -> void:
 	await get_tree().create_timer(0.15).timeout
 	if my_id == _skill_action_id:
 		weapon_hitbox.deactivate()
+		_set_trails_emitting(false)
 
 
 func _apply_weapon_visuals() -> void:
 	var is_daggers := active_weapon().style == WeaponData.Style.DUAL_DAGGERS
-	right_dagger.visible = is_daggers
-	left_dagger.visible = is_daggers
-	greatsword.visible = not is_daggers
+	if _dagger_r_mount != null:
+		_dagger_r_mount.visible = is_daggers
+	if _dagger_l_mount != null:
+		_dagger_l_mount.visible = is_daggers
+	if _greatsword_mount != null:
+		_greatsword_mount.visible = not is_daggers
+	_clear_all_trails()
+
+
+func _set_trails_emitting(active: bool) -> void:
+	var is_daggers := active_weapon().style == WeaponData.Style.DUAL_DAGGERS
+	for tr in _dagger_trails:
+		if is_instance_valid(tr):
+			tr.emitting = active and is_daggers
+	if is_instance_valid(_greatsword_trail):
+		_greatsword_trail.emitting = active and (not is_daggers)
+
+
+func _clear_all_trails() -> void:
+	for tr in _dagger_trails:
+		if is_instance_valid(tr):
+			tr.emitting = false
+			tr.clear_trail()
+	if is_instance_valid(_greatsword_trail):
+		_greatsword_trail.emitting = false
+		_greatsword_trail.clear_trail()
 
 
 func _emit_loadout_state() -> void:
@@ -586,65 +652,3 @@ func _spawn_stage_slash_vfx(w: WeaponData) -> void:
 		2:
 			SlashVFX.spawn_slash(slash_origin, Vector3(0.0, 0.08, -0.14), -28.0, 1.0, rad * 1.28, w.edge_color, w.wake_color, 0.26)
 			SlashVFX.spawn_slash(slash_origin, Vector3(0.0, 0.08, -0.14), 28.0, -1.0, rad * 1.28, w.edge_color.lightened(0.2), w.wake_color, 0.26)
-
-
-func _animate_windup_pose(delta: float) -> void:
-	var rate := delta * 26.0
-	if active_weapon().style == WeaponData.Style.GREATSWORD:
-		var side := -1.0 if combo_index != 1 else 1.0
-		body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, 32.0 * side, rate)
-		greatsword.position = greatsword.position.lerp(Vector3(-0.68 * side, 1.32, 0.22), rate)
-		greatsword.rotation_degrees = greatsword.rotation_degrees.lerp(Vector3(16.0, 68.0 * side, 22.0 * side), rate)
-		return
-
-	match combo_index:
-		0:
-			body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, -26.0, rate)
-			right_dagger.position = right_dagger.position.lerp(Vector3(0.62, 1.06, 0.15), rate)
-			right_dagger.rotation_degrees = right_dagger.rotation_degrees.lerp(Vector3(0.0, -55.0, -20.0), rate)
-		1:
-			body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, 26.0, rate)
-			left_dagger.position = left_dagger.position.lerp(Vector3(-0.62, 0.82, 0.15), rate)
-			left_dagger.rotation_degrees = left_dagger.rotation_degrees.lerp(Vector3(0.0, 55.0, 22.0), rate)
-		2:
-			body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, -12.0, rate)
-			right_dagger.position = right_dagger.position.lerp(Vector3(0.66, 1.18, 0.18), rate)
-			left_dagger.position = left_dagger.position.lerp(Vector3(-0.66, 1.18, 0.18), rate)
-
-
-func _animate_active_pose(delta: float) -> void:
-	var rate := delta * 32.0
-	if active_weapon().style == WeaponData.Style.GREATSWORD:
-		var side := 1.0 if combo_index != 1 else -1.0
-		body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, 36.0 * side, rate)
-		greatsword.position = greatsword.position.lerp(Vector3(-0.62 * side, 0.88, -0.75), rate)
-		greatsword.rotation_degrees = greatsword.rotation_degrees.lerp(Vector3(0.0, 74.0 * side, -16.0 * side), rate)
-		return
-
-	match combo_index:
-		0:
-			body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, 32.0, rate)
-			right_dagger.position = right_dagger.position.lerp(Vector3(-0.42, 0.85, -0.58), rate)
-			right_dagger.rotation_degrees = right_dagger.rotation_degrees.lerp(Vector3(0.0, 68.0, -18.0), rate)
-		1:
-			body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, -32.0, rate)
-			left_dagger.position = left_dagger.position.lerp(Vector3(0.42, 1.08, -0.58), rate)
-			left_dagger.rotation_degrees = left_dagger.rotation_degrees.lerp(Vector3(0.0, -68.0, 22.0), rate)
-		2:
-			body_mesh.rotation_degrees.x = lerpf(body_mesh.rotation_degrees.x, 14.0, rate)
-			body_mesh.rotation_degrees.y = lerpf(body_mesh.rotation_degrees.y, 0.0, rate)
-			right_dagger.position = right_dagger.position.lerp(Vector3(-0.46, 0.82, -0.66), rate)
-			right_dagger.rotation_degrees = right_dagger.rotation_degrees.lerp(Vector3(0.0, 74.0, -28.0), rate)
-			left_dagger.position = left_dagger.position.lerp(Vector3(0.46, 0.82, -0.66), rate)
-			left_dagger.rotation_degrees = left_dagger.rotation_degrees.lerp(Vector3(0.0, -74.0, 28.0), rate)
-
-
-func _blend_to_rest_pose(delta: float) -> void:
-	var rate := clampf(delta * 14.0, 0.0, 1.0)
-	body_mesh.rotation_degrees = body_mesh.rotation_degrees.lerp(Vector3.ZERO, rate)
-	right_dagger.position = right_dagger.position.lerp(_r_rest_pos, rate)
-	right_dagger.rotation_degrees = right_dagger.rotation_degrees.lerp(_r_rest_rot, rate)
-	left_dagger.position = left_dagger.position.lerp(_l_rest_pos, rate)
-	left_dagger.rotation_degrees = left_dagger.rotation_degrees.lerp(_l_rest_rot, rate)
-	greatsword.position = greatsword.position.lerp(_gs_rest_pos, rate)
-	greatsword.rotation_degrees = greatsword.rotation_degrees.lerp(_gs_rest_rot, rate)
