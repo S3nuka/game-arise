@@ -1,10 +1,10 @@
 # Game Arise (Godot 4.8 3D Action-RPG Prototype)
 
-A 3D hack-and-slash Action-RPG prototype inspired by *Solo Leveling: Arise* combat mechanics, built in **Godot 4.8** with hardware-scalable rendering (`Integrated Graphics` -> `RTX 4070 Ultra`).
+A 3D hack-and-slash Action-RPG prototype inspired by *Solo Leveling: Arise* combat mechanics, built in **Godot 4.8** with custom anime cel-shading shaders, articulated 3D `.glb` characters, dual-weapon combos, AI shadow summons, and hardware-scalable rendering presets (`Integrated` -> `Balanced` -> `Ultra`).
 
 ---
 
-## Quick Start (New Machine / RTX 4070 Laptop Setup)
+## Quick Start
 
 1. **Install Godot 4** (if not installed yet):
    ```powershell
@@ -18,8 +18,8 @@ A 3D hack-and-slash Action-RPG prototype inspired by *Solo Leveling: Arise* comb
    ```powershell
    .\open_editor.bat
    ```
-4. **Switch to RTX 4070 Graphics Tier**:
-   Press **`F4`** in-game to cycle `Integrated (60 FPS Focus)` -> `Balanced` -> **`Ultra (RTX 4070)`** *(enables 4K shadows, 4× MSAA + TAA, SDFGI real-time global illumination, floor reflections, volumetric dungeon fog, and 100% GPU particle density)*. Each machine saves its own preset locally outside Git.
+4. **Switch Graphics Quality Tier**:
+   Press **`F4`** in-game to cycle **`Integrated (60 FPS Focus)`** -> **`Balanced`** -> **`Ultra`** *(enables 4K shadows, 4× MSAA + TAA, SDFGI real-time global illumination, floor reflections, volumetric dungeon fog, and 100% GPU particle density)*. Presets save locally per machine outside Git.
 
 ---
 
